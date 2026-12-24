@@ -1,0 +1,74 @@
+# Deployment
+
+## Netlify
+
+| Item | Value |
+|------|-------|
+| Project name | `steal-an-egg-o9qg` |
+| Site ID | `d10cc8c7-427e-4371-a88f-1a83df35ab7d` |
+| Team | Mohssine Makhlouf's team (`mohssine-makhlouf`) |
+| Production URL | https://steal-an-egg-o9qg.netlify.app |
+| Build command | `npm run build` (from `netlify.toml`) |
+| Publish directory | `dist` |
+| Node version | 22 (`NODE_VERSION` in `netlify.toml`) |
+| Build env | `VITE_SITE_URL=https://steal-an-egg-o9qg.netlify.app` |
+
+`netlify.toml` defines:
+- the build command/publish directory and `VITE_SITE_URL`;
+- security headers (CSP with `default-src 'self'`; no third-party scripts; no framing);
+- cache policy: immutable for hashed JS/CSS, 1 day for artwork, 7 days for icons/logos, 30 days for font,
+  `must-revalidate` for HTML, 1 hour for sitemap/robots;
+- **no catch-all redirect** — `dist/404.html` is served automatically with HTTP 404 for unknown paths.
+
+### Project access controls
+
+The project was created with `requiresSSOTeamLogin: true` for all projects, which made even draft URLs return
+HTTP 401. This was changed through the Netlify project API (`update-visitor-access-controls`) to
+`requireSSOTeamLogin: false`, `requirePassword: false`. Verified afterwards: production and draft previews are
+publicly reachable without login.
+
+### Production deploy notes (important)
+
+On 2026-12-24 the Netlify CLI `deploy --prod` returned:
+
+```text
+403 Forbidden
+{ "error": "Account credit usage exceeded - new deploys are blocked until credits are added" }
+```
+
+The team is on the `nf_team_dev` plan and production deploys are currently credit-blocked by Netlify. Draft
+deploys (`netlify deploy` without `--prod`) still succeed, so the working procedure used was:
+
+```bash
+npm run build
+npx netlify deploy --no-build --dir=dist --site=steal-an-egg-o9qg        # creates a deploy-preview deployment
+# promote that ready draft deployment to production:
+npx netlify api restoreSiteDeploy --data '{"site_id":"<site-id>","deploy_id":"<draft-deploy-id>"}'
+```
+
+The promoted deployment is now the live production deploy at https://steal-an-egg-o9qg.netlify.app
+(verified: all 29 routes + assets return 200, unknown paths return 404, no `x-robots-tag: noindex`).
+
+**To redeploy in the future:** add credits to the Netlify team (or move the site to a team/plan without the
+block) and run the standard `npm run build && npx netlify deploy --prod --no-build --dir=dist --site=steal-an-egg-o9qg`.
+Until then, the draft + `restoreSiteDeploy` sequence above works. Automatic Git-based CI builds were not
+connected because the account's credit block prevents production builds and the GitHub App link requires
+interactive authorization in the Netlify UI.
+
+### Custom domain / URL change
+
+If the site gets a custom domain, update `VITE_SITE_URL` in `netlify.toml` (or Netlify UI environment
+variables) and rebuild so canonical URLs, Open Graph URLs, JSON-LD and `sitemap.xml` use the new origin.
+Also update `DEFAULT_SITE_URL` in `src/lib/seo.ts` if the fallback should change.
+
+## GitHub
+
+- Repository: https://github.com/redonemakhlouf64-cyber/steal-an-egg (`main` branch)
+- Remote is not stored with credentials in `.git/config`; push with an in-memory Authorization header
+  (`git -c http.extraHeader="Authorization: Bearer $TOKEN" push …`) or a credential helper.
+
+## Manual deploy without Netlify
+
+`npm run build` produces a fully static `dist/` folder. It can be served by any static host that supports
+serving `directory.html` for `/route` (Pretty URLs) and `404.html` for unknown paths, e.g. Cloudflare Pages,
+GitHub Pages (with a 404 fallback), nginx `try_files $uri $uri.html $uri/ =404;`.

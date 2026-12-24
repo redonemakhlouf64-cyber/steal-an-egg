@@ -1,0 +1,10 @@
+node_modules
+dist
+.ssr
+.netlify
+coverage
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
