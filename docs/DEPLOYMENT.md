@@ -55,6 +55,21 @@ Until then, the draft + `restoreSiteDeploy` sequence above works. Automatic Git-
 connected because the account's credit block prevents production builds and the GitHub App link requires
 interactive authorization in the Netlify UI.
 
+### Latest deployment (2026-12-24, claim popup + AdnMedia locker stage)
+
+- Commit `b665df9` — draft deploy `6b2d50af6d07f70a6b0ced10` promoted with `restoreSiteDeploy`; production
+  serves `assets/index-CR6akvSe.js`.
+- Browser QA: GitHub Actions run
+  [51630866374](https://github.com/redonemakhlouf64-cyber/steal-an-egg/actions/runs/51630866374) (`target=both`,
+  `site_url=https://steal-an-egg-o9qg.netlify.app`) succeeded with **114/114** live checks; artifact
+  `visual-qa-both-4` (14-day retention).
+- To repeat browser QA: `gh workflow run visual-qa.yml -f target=both -f site_url=https://steal-an-egg-o9qg.netlify.app`
+  (or GitHub UI → Actions → “Live visual QA” → Run workflow). Download the artifact zip from the run page.
+- No new Netlify Functions or environment variables were added: the AdnMedia integration is fail-closed and
+  makes no network calls until official provider details and server-side secret storage are available.
+  If functions become necessary later, verify whether they can be included in the draft-deploy workaround
+  (functions deploy with a draft, but production promotion still uses `restoreSiteDeploy`).
+
 ### Custom domain / URL change
 
 If the site gets a custom domain, update `VITE_SITE_URL` in `netlify.toml` (or Netlify UI environment
