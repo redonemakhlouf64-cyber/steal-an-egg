@@ -3,7 +3,7 @@
   position: relative;
   z-index: 45;
   background: var(--bg-deep);
-  border-bottom: 1px solid rgba(227, 180, 94, 0.12);
+  border-bottom: 1px solid rgba(224, 154, 60, 0.12);
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 600;
@@ -48,7 +48,7 @@
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--jade);
-  box-shadow: 0 0 0 3px rgba(95, 179, 151, 0.16);
+  box-shadow: 0 0 0 3px rgba(69, 156, 113, 0.16);
 }
 
 .pulse-dot::after {
@@ -56,7 +56,7 @@
   position: absolute;
   inset: -3px;
   border-radius: 50%;
-  border: 1px solid rgba(95, 179, 151, 0.62);
+  border: 1px solid rgba(69, 156, 113, 0.62);
   animation: pulse-ring 2.4s ease-out infinite;
 }
 
@@ -82,10 +82,10 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(8, 11, 10, 0.84);
+  background: rgba(16, 13, 10, 0.84);
   backdrop-filter: blur(18px) saturate(130%);
   -webkit-backdrop-filter: blur(18px) saturate(130%);
-  border-bottom: 1px solid rgba(236, 224, 198, 0.09);
+  border-bottom: 1px solid rgba(245, 238, 221, 0.09);
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.18);
 }
 
@@ -112,7 +112,7 @@
   height: 38px;
   border-radius: 11px;
   box-shadow:
-    0 0 0 1px rgba(227, 180, 94, 0.38),
+    0 0 0 1px rgba(224, 154, 60, 0.38),
     0 8px 18px rgba(0, 0, 0, 0.42);
 }
 
@@ -158,7 +158,7 @@
 
 .site-nav__link:hover {
   color: var(--text);
-  background: rgba(236, 224, 198, 0.05);
+  background: rgba(245, 238, 221, 0.05);
 }
 
 .site-nav__link.is-active {
@@ -182,8 +182,8 @@
   left: 0;
   right: 0;
   padding: 0.85rem var(--gutter) 1.15rem;
-  background: rgba(8, 12, 10, 0.985);
-  border-bottom: 1px solid rgba(236, 224, 198, 0.12);
+  background: rgba(16, 13, 10, 0.985);
+  border-bottom: 1px solid rgba(245, 238, 221, 0.12);
   box-shadow: 0 28px 60px rgba(0, 0, 0, 0.6);
   animation: menu-drop 0.22s var(--ease-out) both;
 }
@@ -206,12 +206,12 @@
 }
 
 .mobile-menu__link:hover {
-  background: rgba(236, 224, 198, 0.06);
+  background: rgba(245, 238, 221, 0.06);
   color: var(--text);
 }
 
 .mobile-menu__link.is-active {
-  background: rgba(227, 180, 94, 0.1);
+  background: rgba(224, 154, 60, 0.1);
   color: var(--gold-bright);
 }
 
@@ -265,9 +265,9 @@
 
 .site-footer {
   position: relative;
-  border-top: 1px solid rgba(227, 180, 94, 0.14);
+  border-top: 1px solid rgba(224, 154, 60, 0.14);
   background:
-    radial-gradient(700px 260px at 12% 0%, rgba(227, 180, 94, 0.055), transparent 70%),
+    radial-gradient(700px 260px at 12% 0%, rgba(224, 154, 60, 0.055), transparent 70%),
     linear-gradient(180deg, rgba(11, 15, 13, 0.9), rgba(5, 8, 7, 0.98));
   padding-block: clamp(2.2rem, 5vw, 3.1rem) 1.5rem;
 }
@@ -296,7 +296,7 @@
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  box-shadow: 0 0 0 1px rgba(227, 180, 94, 0.3);
+  box-shadow: 0 0 0 1px rgba(224, 154, 60, 0.3);
 }
 
 .footer-brand span {
@@ -352,7 +352,7 @@
   gap: 0.75rem 2rem;
   margin-top: 2.1rem;
   padding-top: 1.25rem;
-  border-top: 1px solid rgba(236, 224, 198, 0.08);
+  border-top: 1px solid rgba(245, 238, 221, 0.08);
   color: var(--muted-2);
   font-size: 0.78rem;
   line-height: 1.55;
@@ -384,7 +384,7 @@
   padding: clamp(1.75rem, 5vw, 2.75rem);
   text-align: center;
   border-radius: var(--radius-xl);
-  border: 1px solid rgba(224, 122, 102, 0.32);
+  border: 1px solid rgba(207, 91, 76, 0.32);
   background: rgba(17, 22, 20, 0.86);
   box-shadow: var(--shadow-card);
 }

@@ -18,8 +18,8 @@ hard-coded hex/rgba in component styles, theme-color, web manifest).
 | Success / warning / error | `--success` / `--warning` / `--error` | emerald / `#d97742` / `#cf5b4c` |
 | Category accents | `--cat-pets/trails/eggs` | gold / emerald / `#d9b44a` |
 
-Radius was tightened (`6/10/14/18px`), shadows warmed, primary buttons are
-solid gold and claim buttons solid emerald. Legacy token names (`--cyan`,
+Radius was tightened (`6/10/14/18/24px`), shadows warmed, primary buttons are
+solid gold and claim buttons deep emerald with ivory text. Legacy token names (`--cyan`,
 `--violet`, …) remain as aliases mapped to the new palette.
 
 ## Signature elements
@@ -29,7 +29,8 @@ solid gold and claim buttons solid emerald. Legacy token names (`--cyan`,
 - Reward cards: 3px category top rule (gold/emerald/gold), warm inset art well.
 - Content Locker (`Unlock Your Reward`): centered modal over a blurred,
   dimmed landing page; `RewardShowcase` at the top shows the visitor's actual
-  selected artwork/name/tag with a pickup-and-float CSS animation, ember
+  selected artwork/name/tag with rarity-aware accents and a
+  pickup → float → gentle pull toward the unlock glow CSS animation, ember
   particles and a ground shadow (`prefers-reduced-motion` disables it);
   3-step progress (Account → Reward → Unlock, last step only completes on a
   real provider-confirmed lead); selected-offer panel with the real

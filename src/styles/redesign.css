@@ -684,47 +684,47 @@ body {
 /* Rarity-aware accent system: tier changes presentation only, never data. */
 .reward-showcase {
   --showcase-accent: 224, 154, 60;
-  --showcase-accent-2: 95, 179, 151;
+  --showcase-accent-2: 69, 156, 113;
   --showcase-name: var(--text);
 }
 .reward-showcase[data-tier='mythic'] {
-  --showcase-accent: 244, 211, 140;
-  --showcase-accent-2: 147, 214, 189;
+  --showcase-accent: 242, 192, 120;
+  --showcase-accent-2: 125, 202, 167;
   --showcase-name: var(--gold-bright);
-  border-color: rgba(244, 211, 140, 0.55);
+  border-color: rgba(242, 192, 120, 0.55);
   background:
-    radial-gradient(340px 170px at 18% 0%, rgba(244, 211, 140, 0.2), transparent 65%),
-    radial-gradient(280px 160px at 92% 110%, rgba(95, 179, 151, 0.16), transparent 65%),
+    radial-gradient(340px 170px at 18% 0%, rgba(242, 192, 120, 0.2), transparent 65%),
+    radial-gradient(280px 160px at 92% 110%, rgba(69, 156, 113, 0.16), transparent 65%),
     var(--surface-inset);
 }
 .reward-showcase[data-tier='legendary'] {
-  --showcase-accent: 210, 124, 69;
-  --showcase-accent-2: 244, 211, 140;
+  --showcase-accent: 217, 119, 66;
+  --showcase-accent-2: 242, 192, 120;
   --showcase-name: var(--gold-soft);
-  border-color: rgba(210, 124, 69, 0.5);
+  border-color: rgba(217, 119, 66, 0.5);
 }
 .reward-showcase[data-tier='epic'] {
-  --showcase-accent: 95, 179, 151;
-  --showcase-accent-2: 227, 180, 94;
+  --showcase-accent: 69, 156, 113;
+  --showcase-accent-2: 224, 154, 60;
   --showcase-name: var(--jade-bright);
-  border-color: rgba(95, 179, 151, 0.46);
+  border-color: rgba(69, 156, 113, 0.46);
 }
 .reward-showcase[data-tier='uncommon'] {
-  --showcase-accent: 227, 180, 94;
-  --showcase-accent-2: 95, 179, 151;
+  --showcase-accent: 224, 154, 60;
+  --showcase-accent-2: 69, 156, 113;
   --showcase-name: var(--text);
 }
 .reward-showcase[data-tier='standard'] {
   --showcase-accent: 160, 159, 144;
-  --showcase-accent-2: 227, 180, 94;
+  --showcase-accent-2: 224, 154, 60;
   --showcase-name: var(--text);
   border-color: var(--border-strong);
 }
 .reward-showcase[data-tier='server'] {
-  --showcase-accent: 95, 179, 151;
-  --showcase-accent-2: 227, 180, 94;
+  --showcase-accent: 69, 156, 113;
+  --showcase-accent-2: 224, 154, 60;
   --showcase-name: var(--text);
-  border-color: rgba(95, 179, 151, 0.42);
+  border-color: rgba(69, 156, 113, 0.42);
 }
 .reward-showcase__halo {
   background: radial-gradient(circle, rgba(var(--showcase-accent), 0.32), transparent 68%);
@@ -998,9 +998,9 @@ body {
   border-radius: 6px;
   background: linear-gradient(
     90deg,
-    rgba(236, 224, 198, 0.07) 0%,
-    rgba(227, 180, 94, 0.18) 45%,
-    rgba(236, 224, 198, 0.07) 90%
+    rgba(245, 238, 221, 0.07) 0%,
+    rgba(224, 154, 60, 0.18) 45%,
+    rgba(245, 238, 221, 0.07) 90%
   );
   background-size: 220% 100%;
   animation: roblox-shimmer 1.5s ease-in-out infinite;
@@ -1016,8 +1016,8 @@ body {
   gap: 0.5rem;
   padding: 1rem;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(224, 122, 102, 0.36);
-  background: rgba(224, 122, 102, 0.08);
+  border: 1px solid rgba(207, 91, 76, 0.36);
+  background: rgba(207, 91, 76, 0.08);
   text-align: left;
 }
 .adn-error__title {
@@ -1080,8 +1080,8 @@ body {
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  border: 1px solid rgba(227, 180, 94, 0.24);
-  background: rgba(227, 180, 94, 0.08);
+  border: 1px solid rgba(224, 154, 60, 0.24);
+  background: rgba(224, 154, 60, 0.08);
   color: var(--gold-soft);
 }
 
@@ -1090,10 +1090,10 @@ body {
   display: grid;
   gap: 0.38rem;
   padding: 0.9rem 0.95rem;
-  box-shadow: inset 3px 0 0 rgba(227, 180, 94, 0.62);
+  box-shadow: inset 3px 0 0 rgba(224, 154, 60, 0.62);
 }
 .adn-selected.is-completed {
-  box-shadow: inset 3px 0 0 rgba(95, 179, 151, 0.72);
+  box-shadow: inset 3px 0 0 rgba(69, 156, 113, 0.72);
 }
 .adn-selected--empty {
   border-style: dashed;
@@ -1181,8 +1181,8 @@ body {
   height: 22px;
   padding-inline: 0.35rem;
   border-radius: 999px;
-  border: 1px solid rgba(227, 180, 94, 0.24);
-  background: rgba(227, 180, 94, 0.08);
+  border: 1px solid rgba(224, 154, 60, 0.24);
+  background: rgba(224, 154, 60, 0.08);
   color: var(--gold-soft);
   font-size: 0.66rem;
   letter-spacing: 0.02em;
@@ -1225,12 +1225,12 @@ body {
   width: 34px;
   height: 34px;
   flex-shrink: 0;
-  border: 1px solid rgba(227, 180, 94, 0.22);
-  background: rgba(227, 180, 94, 0.07);
+  border: 1px solid rgba(224, 154, 60, 0.22);
+  background: rgba(224, 154, 60, 0.07);
 }
 .adn-offer.is-completed .adn-offer__media {
-  border-color: rgba(95, 179, 151, 0.3);
-  background: rgba(95, 179, 151, 0.1);
+  border-color: rgba(69, 156, 113, 0.3);
+  background: rgba(69, 156, 113, 0.1);
   color: var(--jade-bright);
 }
 .adn-offer__heading {
@@ -1254,8 +1254,8 @@ body {
   gap: 0.22rem;
   flex-shrink: 0;
   padding: 0.16rem 0.4rem;
-  border: 1px solid rgba(227, 180, 94, 0.34);
-  background: rgba(227, 180, 94, 0.1);
+  border: 1px solid rgba(224, 154, 60, 0.34);
+  background: rgba(224, 154, 60, 0.1);
   color: var(--gold-soft);
   font-size: 0.56rem;
   font-weight: 800;
@@ -1265,8 +1265,8 @@ body {
   white-space: nowrap;
 }
 .adn-offer__badge--completed {
-  border-color: rgba(95, 179, 151, 0.36);
-  background: rgba(95, 179, 151, 0.12);
+  border-color: rgba(69, 156, 113, 0.36);
+  background: rgba(69, 156, 113, 0.12);
   color: var(--jade-bright);
 }
 .adn-offer__description {
@@ -1295,8 +1295,8 @@ body {
   transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
 }
 .adn-offer__action:hover {
-  border-color: rgba(227, 180, 94, 0.55);
-  background: rgba(227, 180, 94, 0.07);
+  border-color: rgba(224, 154, 60, 0.55);
+  background: rgba(224, 154, 60, 0.07);
   color: var(--gold-soft);
 }
 .adn-offer__action:focus-visible {
@@ -1312,9 +1312,9 @@ body {
   min-height: 38px;
   margin-top: 0.15rem;
   padding: 0.5rem 0.7rem;
-  border: 1px solid rgba(227, 180, 94, 0.42);
+  border: 1px solid rgba(224, 154, 60, 0.42);
   border-radius: var(--radius-md);
-  background: rgba(227, 180, 94, 0.08);
+  background: rgba(224, 154, 60, 0.08);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -1323,8 +1323,8 @@ body {
   color: var(--gold-soft);
 }
 .adn-offer__state--completed {
-  border-color: rgba(95, 179, 151, 0.4);
-  background: rgba(95, 179, 151, 0.1);
+  border-color: rgba(69, 156, 113, 0.4);
+  background: rgba(69, 156, 113, 0.1);
   color: var(--jade-bright);
 }
 
@@ -1374,33 +1374,33 @@ body {
   line-height: 1.5;
 }
 .adn-verification--pending {
-  border-color: rgba(227, 180, 94, 0.32);
-  background: rgba(227, 180, 94, 0.055);
+  border-color: rgba(224, 154, 60, 0.32);
+  background: rgba(224, 154, 60, 0.055);
 }
 .adn-verification--pending .adn-verification__icon {
-  border-color: rgba(227, 180, 94, 0.3);
-  background: rgba(227, 180, 94, 0.1);
+  border-color: rgba(224, 154, 60, 0.3);
+  background: rgba(224, 154, 60, 0.1);
   color: var(--gold-soft);
 }
 .adn-verification--completed {
-  border-color: rgba(95, 179, 151, 0.46);
-  background: rgba(95, 179, 151, 0.1);
+  border-color: rgba(69, 156, 113, 0.46);
+  background: rgba(69, 156, 113, 0.1);
 }
 .adn-verification--completed .adn-verification__icon {
-  border-color: rgba(95, 179, 151, 0.34);
-  background: rgba(95, 179, 151, 0.14);
+  border-color: rgba(69, 156, 113, 0.34);
+  background: rgba(69, 156, 113, 0.14);
   color: var(--jade-bright);
 }
 .adn-verification--completed .adn-verification__message {
   color: var(--text-soft);
 }
 .adn-verification--failed {
-  border-color: rgba(224, 122, 102, 0.42);
-  background: rgba(224, 122, 102, 0.075);
+  border-color: rgba(207, 91, 76, 0.42);
+  background: rgba(207, 91, 76, 0.075);
 }
 .adn-verification--failed .adn-verification__icon {
-  border-color: rgba(224, 122, 102, 0.34);
-  background: rgba(224, 122, 102, 0.12);
+  border-color: rgba(207, 91, 76, 0.34);
+  background: rgba(207, 91, 76, 0.12);
   color: var(--rose-bright);
 }
 .adn-verification--failed .adn-verification__message {

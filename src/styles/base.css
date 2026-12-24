@@ -19,10 +19,10 @@ body {
   min-height: 100vh;
   background-color: var(--bg);
   background-image:
-    radial-gradient(960px 560px at 6% -8%, rgba(227, 180, 94, 0.085), transparent 64%),
-    radial-gradient(860px 560px at 96% 2%, rgba(95, 179, 151, 0.07), transparent 64%),
-    radial-gradient(760px 500px at 50% 112%, rgba(210, 124, 69, 0.05), transparent 68%),
-    linear-gradient(180deg, #0c100e 0%, #090c0b 48%, #070a09 100%);
+    radial-gradient(960px 560px at 6% -8%, rgba(224, 154, 60, 0.085), transparent 64%),
+    radial-gradient(860px 560px at 96% 2%, rgba(69, 156, 113, 0.07), transparent 64%),
+    radial-gradient(760px 500px at 50% 112%, rgba(217, 119, 66, 0.05), transparent 68%),
+    linear-gradient(180deg, #171310 0%, #100d0a 48%, #100d0a 100%);
   background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
@@ -98,7 +98,7 @@ dd {
 }
 
 ::selection {
-  background: rgba(227, 180, 94, 0.34);
+  background: rgba(224, 154, 60, 0.34);
   color: #fffaf0;
 }
 

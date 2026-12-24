@@ -384,7 +384,7 @@
   line-height: 1.4;
   text-transform: uppercase;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(210, 124, 69, 0.32);
+  box-shadow: 0 4px 12px rgba(217, 119, 66, 0.32);
 }
 
 .meta-chip {
@@ -407,7 +407,7 @@
   border-radius: 999px;
   border: 1px solid rgba(232, 163, 61, 0.35);
   background: rgba(232, 163, 61, 0.1);
-  color: #f0be6a;
+  color: #f2c078;
   font-size: 0.72rem;
   font-weight: 700;
   white-space: nowrap;
@@ -472,7 +472,7 @@
   background:
     radial-gradient(620px 300px at 8% 0%, rgba(224, 154, 60, 0.14), transparent 62%),
     radial-gradient(560px 320px at 96% 110%, rgba(196, 116, 44, 0.18), transparent 66%),
-    linear-gradient(160deg, rgba(24, 31, 27, 0.96), rgba(10, 14, 12, 0.96));
+    linear-gradient(160deg, rgba(24, 31, 27, 0.96), rgba(23, 19, 16, 0.96));
   box-shadow: var(--shadow-card);
 }
 

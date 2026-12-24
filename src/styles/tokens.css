@@ -8,87 +8,90 @@
 }
 
 /*
- * Steal An Egg design tokens — "Obsidian Ember"
+ * Steal An Egg design tokens — "Nest & Turf" (Obsidian Ember)
  * ---------------------------------------------------------------
- * Warm graphite and obsidian surfaces let the colorful reward artwork lead.
- * Burnished gold is the single primary interactive accent; muted jade carries
- * success and live-status meaning; copper carries "hot" moments; terracotta is
- * reserved for errors. No purple/blue neon gradients are part of the identity.
+ * Derived from the game cover: warm charcoal earth and obsidian surfaces,
+ * egg-shell copper-gold as the single primary interactive accent, muted turf
+ * emerald for live/success meaning, terracotta for errors and warm ivory ink.
+ * No purple/blue neon gradients are part of the identity.
  */
 :root {
   color-scheme: dark;
 
   /* Surfaces */
-  --bg: #0a0d0c;
-  --bg-deep: #060908;
-  --surface: #111614;
-  --surface-2: #171d1a;
-  --surface-3: #1e2622;
-  --surface-4: #27312c;
-  --surface-glass: rgba(10, 14, 12, 0.82);
+  --bg: #171310;
+  --bg-deep: #100d0a;
+  --surface: #221c15;
+  --surface-2: #2a2219;
+  --surface-3: #382e20;
+  --surface-4: #493b28;
+  --surface-inset: #17120e;
+  --surface-glass: rgba(23, 19, 16, 0.9);
 
   /* Ink */
-  --text: #f5efe2;
-  --text-soft: #d3cbbb;
-  --muted: #a09f90;
-  --muted-2: #7d8077;
+  --text: #f5eedd;
+  --text-soft: #dcd1bc;
+  --muted: #b7a68c;
+  --muted-2: #8f806c;
 
   /* Lines */
-  --border: rgba(236, 224, 198, 0.11);
-  --border-strong: rgba(236, 224, 198, 0.22);
+  --border: rgba(245, 238, 221, 0.12);
+  --border-strong: rgba(245, 238, 221, 0.22);
 
   /* Accents */
-  --gold: #e3b45e;
-  --gold-bright: #f4d38c;
-  --gold-deep: #b98639;
-  --copper: #d27c45;
-  --jade: #5fb397;
-  --jade-bright: #93d6bd;
-  --jade-deep: #356f5d;
-  --amber: #e3b45e;
-  --rose: #e07a66;
-  --rose-bright: #f2ad9e;
-  --warning: #e8b05f;
+  --gold: #e09a3c;
+  --gold-soft: #f2c078;
+  --gold-bright: #f2c078;
+  --gold-deep: #b97a2e;
+  --copper: #d97742;
+  --emerald: #459c71;
+  --emerald-soft: #7dcaa7;
+  --emerald-deep: #2f7a5b;
+  --jade: #459c71;
+  --jade-bright: #7dcaa7;
+  --jade-deep: #2f7a5b;
+  --amber: #e09a3c;
+  --warning: #d97742;
+  --success: #459c71;
+  --rose: #cf5b4c;
+  --rose-bright: #f0a69b;
+  --error: #cf5b4c;
 
-  /* Deep / inset surfaces and category accents for the signature layer. */
-  --surface-inset: #0b0f0d;
-  --gold-soft: #f0be6a;
-  --emerald-deep: #2f6b5a;
-  --cat-pets: #d27c45;
-  --cat-trails: #5fb397;
-  --cat-eggs: #e3b45e;
+  /* Category accents */
+  --cat-pets: #e09a3c;
+  --cat-trails: #459c71;
+  --cat-eggs: #d9b44a;
 
-  /* Compatibility aliases: semantic names used by older selectors map to the new palette. */
+  /* Compatibility aliases: legacy token names map to the new palette. */
   --cyan: var(--gold);
-  --cyan-soft: var(--gold-bright);
-  --violet: var(--jade);
-  --emerald: var(--jade);
-  --emerald-soft: var(--jade-bright);
+  --cyan-soft: var(--gold-soft);
+  --violet: var(--emerald);
+  --cyan-deep: var(--gold-deep);
 
   /* Gradients */
-  --grad-primary: linear-gradient(135deg, #f3d18b 0%, #dfa94f 52%, #bd8137 100%);
-  --grad-claim: linear-gradient(135deg, #9bdcc2 0%, #5fb397 55%, #3d8069 100%);
-  --grad-badge: linear-gradient(135deg, #d89255 0%, #a95835 100%);
-  --grad-text: linear-gradient(100deg, #fbf5e8 0%, #f2d391 55%, #dca64f 100%);
+  --grad-primary: linear-gradient(135deg, #f2c078 0%, #e09a3c 52%, #b97a2e 100%);
+  --grad-claim: linear-gradient(135deg, #368465 0%, #2c7256 52%, #205540 100%);
+  --grad-badge: linear-gradient(135deg, #e08a50 0%, #b56538 100%);
+  --grad-text: linear-gradient(100deg, #fbf5e8 0%, #f2c078 55%, #e09a3c 100%);
 
   /* Ink placed on bright accents */
   --ink-on-accent: #1d1406;
-  --ink-on-jade: #061a13;
-  --ink-on-emerald: #061a13;
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold-bright);
+  --ink-on-jade: #071a12;
+  --ink-on-emerald: #071a12;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold-soft);
 
-  /* Radii */
-  --radius-xs: 8px;
-  --radius-sm: 11px;
-  --radius-md: 15px;
-  --radius-lg: 21px;
-  --radius-xl: 28px;
+  /* Radii — tightened to avoid generic pill-shaped everything */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
 
-  /* Elevation */
+  /* Elevation — warm-tinted, restrained */
   --shadow-card: 0 16px 42px rgba(0, 0, 0, 0.36);
   --shadow-pop: 0 28px 76px rgba(0, 0, 0, 0.64);
-  --shadow-cyan: 0 10px 26px rgba(227, 180, 94, 0.2);
-  --shadow-emerald: 0 10px 24px rgba(95, 179, 151, 0.2);
+  --shadow-cyan: 0 10px 26px rgba(224, 154, 60, 0.2);
+  --shadow-emerald: 0 10px 24px rgba(69, 156, 113, 0.22);
 
   /* Layout */
   --container: 1180px;
