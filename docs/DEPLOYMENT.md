@@ -10,12 +10,14 @@
 | Production URL | https://steal-an-egg-o9qg.netlify.app |
 | Build command | `npm run build` (from `netlify.toml`) |
 | Publish directory | `dist` |
+| Functions | `netlify/functions` (`roblox-profile.mts`, `adbluemedia-offers.mts`, `adbluemedia-verify.mts`) with shared server code in `netlify/lib/adbluemedia.ts` |
 | Node version | 22 (`NODE_VERSION` in `netlify.toml`) |
-| Build env | `VITE_SITE_URL=https://steal-an-egg-o9qg.netlify.app` |
+| Site env | `VITE_SITE_URL=https://steal-an-egg-o9qg.netlify.app` (build); `ADBLUEMEDIA_PUBLISHER_ID` and `ADBLUEMEDIA_API_KEY` (secret, server-side Functions only) |
 
 `netlify.toml` defines:
-- the build command/publish directory and `VITE_SITE_URL`;
-- security headers (CSP with `default-src 'self'`; no third-party scripts; no framing);
+- the build command/publish directory, functions directory `netlify/functions` and `VITE_SITE_URL`;
+- security headers (CSP with `default-src 'self'`, `connect-src 'self'`, `img-src 'self' data:
+  https://*.rbxcdn.com` for official Roblox avatar thumbnails only; no third-party scripts; no framing);
 - cache policy: immutable for hashed JS/CSS, 1 day for artwork, 7 days for icons/logos, 30 days for font,
   `must-revalidate` for HTML, 1 hour for sitemap/robots;
 - **no catch-all redirect** — `dist/404.html` is served automatically with HTTP 404 for unknown paths.
@@ -55,20 +57,28 @@ Until then, the draft + `restoreSiteDeploy` sequence above works. Automatic Git-
 connected because the account's credit block prevents production builds and the GitHub App link requires
 interactive authorization in the Netlify UI.
 
-### Latest deployment (2026-12-24, claim popup + AdnMedia locker stage)
+### Latest deployment (2026-12-24, real Roblox lookup + AdBlueMedia offers)
 
-- Commit `b665df9` — draft deploy `6b2d50af6d07f70a6b0ced10` promoted with `restoreSiteDeploy`; production
-  serves `assets/index-CR6akvSe.js`.
+- Commits `eeb0c5a` + `82b9c69` — draft deploy `6b2d66541c9e130c4ddf7791` promoted with `restoreSiteDeploy`;
+  production serves `assets/index-BhavHeHy.js`, CSS `style-*.css` and the three functions
+  (`roblox-profile`, `adbluemedia-offers`, `adbluemedia-verify`).
+- Netlify environment variables (all contexts: production, deploy-preview, branch-deploy):
+  `ADBLUEMEDIA_PUBLISHER_ID` (publisher id) and `ADBLUEMEDIA_API_KEY` (stored as a **secret** via
+  `netlify env:set --secret --context production deploy-preview branch-deploy`). Values are never committed
+  or printed.
 - Browser QA: GitHub Actions run
-  [51630866374](https://github.com/redonemakhlouf64-cyber/steal-an-egg/actions/runs/51630866374) (`target=both`,
-  `site_url=https://steal-an-egg-o9qg.netlify.app`) succeeded with **114/114** live checks; artifact
-  `visual-qa-both-4` (14-day retention).
-- To repeat browser QA: `gh workflow run visual-qa.yml -f target=both -f site_url=https://steal-an-egg-o9qg.netlify.app`
+  [51646985637](https://github.com/redonemakhlouf64-cyber/steal-an-egg/actions/runs/51646985637) (`target=site`,
+  `site_url=https://steal-an-egg-o9qg.netlify.app`, commit `82b9c69`) succeeded with **146/146** live checks
+  (73 mobile + 73 desktop); artifact `visual-qa-site-7`.
+- Live function checks passed on production: Roblox profile 200/404/400, offers 200 with 8 real provider
+  offers and max 4 displayed, verify 503 `verification_unavailable` fail-closed (tampered token 400), all 29
+  routes 200, unknown 404, strict CSP/security headers.
+- **Known limitation:** AdBlueMedia completion verification stays fail-closed until an authorized real
+  `check2.php` lead response confirms the lead correlation fields (see `docs/CONTENT_LOCKER_INTEGRATION.md`).
+- To repeat browser QA: `gh workflow run visual-qa.yml -f target=site -f site_url=https://steal-an-egg-o9qg.netlify.app`
   (or GitHub UI → Actions → “Live visual QA” → Run workflow). Download the artifact zip from the run page.
-- No new Netlify Functions or environment variables were added: the AdnMedia integration is fail-closed and
-  makes no network calls until official provider details and server-side secret storage are available.
-  If functions become necessary later, verify whether they can be included in the draft-deploy workaround
-  (functions deploy with a draft, but production promotion still uses `restoreSiteDeploy`).
+- The draft-deploy workaround includes functions (they deploy with the draft and remain active after
+  `restoreSiteDeploy`).
 
 ### Custom domain / URL change
 

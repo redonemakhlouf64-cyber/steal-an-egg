@@ -94,7 +94,7 @@ Each reference card showed: artwork, name, optional status tag, and a `Claim`/cl
 |---------------------|---------------------------|
 | Live search filtering of cards and category pills | **Recreated** as real, URL-backed search (`?q=`) and category filters; also token matching for "Aurora Dragon" → `AURORA GRAGON` |
 | Card claim buttons | **Recreated as navigation** to a real item detail page (`/item/:slug`, `#claim` section) — no dead buttons |
-| `Join` on a private server | Opens the same accessible claim popup (username → confirmation → VERIFY → AdnMedia locker stage); `Copy ID` copies the server ID |
+| `Join` on a private server | Opens the same accessible claim popup (username → real Roblox profile confirmation → VERIFY → AdBlueMedia locker stage); `Copy ID` copies the server ID |
 | External locker script `https://d1chbu4sfo2xhu.cloudfront.net/lf9beca.js` configured with `var fptWf_gcQ_HBOJEc = {"it":4643645,"key":"e10f4"}` and the inline `_Nl()` loader | **Deliberately NOT recreated.** No third-party locker, CPA network, verification or unlocking code is loaded or referenced |
 | "ROBLOX VERIFICATION" modal that asked for a Roblox username | **Deliberately NOT recreated.** Collecting account names to gate a reward is a fake verification pattern |
 | "Delivery" generator modal with fake steps, progress and `TRANSFER HELD (Anti-Bot Check)` / `VERIFY & CLAIM ITEM` | **Deliberately NOT recreated.** There is no real delivery pipeline behind it |
@@ -121,7 +121,7 @@ A second reference was supplied specifically for the Content Locker experience. 
   `isCustom`); the page shows only `offers.slice(0, 2)`. Offer links point at `jump.offerclk.net`.
 - Clicking an offer starts polling `https://dtvpp42hfuyb2.cloudfront.net/public/external/check2.php` every 15 s;
   `isCustom` offers also get a **fake 120 s client-side success timeout**.
-- The lead-check endpoint and offer-click host identify a **CPABuild / AdBlueMedia-style** locker proxied by the
-  reference. **No AdnMedia endpoint, script or identifier was observed.** No reference code, credentials or
-  offer URLs were copied; our implementation uses the same visitor flow shape with honest states, our own
-  branding/artwork and the isolated, fail-closed AdnMedia boundary.
+- The lead-check endpoint and offer-click host identify an **AdBlueMedia (formerly CPABuild)** locker proxied by
+  the reference. No reference code, credentials or offer URLs were copied; our implementation uses the official
+  same-origin AdBlueMedia feed and lead-check endpoints server-side, with honest states, our own
+  branding/artwork and a fail-closed completion boundary until lead correlation fields are confirmed.

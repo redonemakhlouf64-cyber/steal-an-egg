@@ -67,21 +67,22 @@ reference were copied into this project.
 | Opens landing | Our own Steal An Egg hero/catalog/servers (own branding, own archived artwork) |
 | Selects an item | Hero CLAIM targets featured reward; each reward card/item page has its own `Claim <name>`; servers have `Join` |
 | Clicks CLAIM | One centered popup (`ClaimDialogProvider`) opens over the landing; scroll locked, focus trapped |
-| Enters username | Required, 3–20 chars, letters/digits/underscore; inline errors; privacy note; no account/avatar lookup |
-| Next stage | Confirmation showing **our selected item artwork + name** and the entered username |
-| Clicks VERIFY | AdnMedia Content Locker stage opens in the centered modal; landing remains mounted/visible behind it |
-| Offers | Only real offers from the (currently not connected) AdnMedia adapter; 4 shown together when 4 are eligible, fewer if fewer; selected offer highlighted and pinned at the top with the official action link; other offers remain selectable; offer list scrolls independently |
-| Completion | Only authoritative AdnMedia verification is displayed; pending/success/failed states are presentational and never simulated |
+| Enters username | Required, 3–20 chars, letters/digits/underscore; inline errors; privacy note; real public Roblox profile lookup via same-origin function (avatar, username, display name, User ID) |
+| Next stage | Confirmation showing **our selected item artwork + name** and the real Roblox profile (avatar, username, display name, User ID) |
+| Clicks VERIFY | AdBlueMedia Content Locker stage opens in the centered modal; landing remains mounted/visible behind it |
+| Offers | Only real offers from the AdBlueMedia feed via same-origin `/api/adbluemedia/offers`; max 4 shown from the provider response; selected offer highlighted with the provider link; other offers remain selectable; offer list scrolls independently |
+| Completion | Only authoritative server-side AdBlueMedia lead verification would unlock; currently fail-closed (`verification_unavailable`) because correlation fields are unconfirmed — no fake progress, timer or click-alone unlock |
 | Closes | X button, Escape, or backdrop press; closes with animation, restores scroll and focus to the trigger |
 
 The selected item and username persist through all stages and are cleared on the next open.
 
-## 4. Provider gap (must read)
+## 4. Provider status
 
-The user's authorized **AdnMedia** identifiers could not be mapped to any official public integration
-specification, and the references do not use AdnMedia. Therefore no real offers or completion verification can
-be shown in production yet. The full UI/flow is implemented and tested; the provider boundary is isolated in
-`src/components/locker/AdnMediaConfig.ts` and documented with the exact missing inputs in
+The user's authorized **AdBlueMedia** Publisher User ID and Offers API key are configured server-side in
+Netlify Functions. Real Roblox public profiles and real offers load in production (max 4 displayed), but
+completion verification remains **fail-closed** until a real `check2.php` lead response confirms which
+fields correlate the visitor session (`s1`), reward/server (`s2`) and selected offer. The provider boundary is
+isolated in `netlify/lib/adbluemedia.ts` and `src/components/locker/AdBlueMediaConfig.ts`, with details in
 `docs/CONTENT_LOCKER_INTEGRATION.md`. The dedicated GitHub Actions workflow
 (`.github/workflows/visual-qa.yml`) captures both the newer reference flow (`scripts/qa/stealaneggs-research.mjs`)
 and our deployed journey (`scripts/qa/site-journey.mjs`) on mobile and desktop for evidence.
