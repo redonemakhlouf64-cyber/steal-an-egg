@@ -64,6 +64,7 @@ type ClaimStage = 'username' | 'review' | 'locker';
  */
 export function ClaimDialogProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<ClaimTarget | null>(null);
+  const [openSequence, setOpenSequence] = useState(0);
   const [isClosing, setIsClosing] = useState(false);
   const targetRef = useRef<ClaimTarget | null>(null);
   const closingRef = useRef(false);
@@ -77,6 +78,9 @@ export function ClaimDialogProvider({ children }: { children: ReactNode }) {
     closingRef.current = false;
     targetRef.current = next;
     setIsClosing(false);
+    // A new sequence key remounts the dialog so stage/username/error start clean
+    // on the very first render (no stale value flash when reopening).
+    setOpenSequence((sequence) => sequence + 1);
     setTarget(next);
   }, []);
 
@@ -106,7 +110,7 @@ export function ClaimDialogProvider({ children }: { children: ReactNode }) {
   return (
     <ClaimDialogContext.Provider value={value}>
       {children}
-      <ClaimDialog target={target} isClosing={isClosing} onClose={close} />
+      <ClaimDialog key={openSequence} target={target} isClosing={isClosing} onClose={close} />
     </ClaimDialogContext.Provider>
   );
 }
@@ -133,15 +137,6 @@ function ClaimDialog({ target, isClosing, onClose }: ClaimDialogProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isOpen = target !== null;
-
-  // Reset the wizard whenever a new target is opened.
-  useEffect(() => {
-    if (!target) return;
-    setStage('username');
-    setUsername('');
-    setError('');
-    setSubmittedUsername('');
-  }, [target]);
 
   // Keep focus inside the popup: input first, then the active stage.
   useEffect(() => {

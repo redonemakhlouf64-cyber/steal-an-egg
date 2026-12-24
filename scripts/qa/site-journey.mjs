@@ -29,6 +29,10 @@ function createRecorder() {
   return { checks, check };
 }
 
+function lower(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
 async function noHorizontalOverflow(page, viewportName) {
   return page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -40,6 +44,7 @@ async function runViewport(browser, siteUrl, viewport) {
   const label = viewport.name;
   const { checks, check } = createRecorder();
   const consoleErrors = [];
+  const injectedHudBlocked = [];
   const pageErrors = [];
   const requestHosts = new Set();
   const requestedScripts = [];
@@ -52,7 +57,17 @@ async function runViewport(browser, siteUrl, viewport) {
   });
   const page = await context.newPage();
   page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
+    if (msg.type() !== 'error') return;
+    const source = msg.location()?.url || '';
+    const text = msg.text();
+    // Netlify injects /.netlify/scripts/hud into HTML on its free tier; our strict
+    // CSP correctly blocks its inline bootstrap. That is environment noise, not a
+    // site error, and is reported separately.
+    if (/Content Security Policy/i.test(text) && /inline script/i.test(text) && /\.netlify\/scripts\/hud/.test(source)) {
+      injectedHudBlocked.push(`${text} @ ${source}`);
+      return;
+    }
+    consoleErrors.push(`${text}${source ? ` @ ${source}` : ''}`);
   });
   page.on('pageerror', (error) => pageErrors.push(String(error)));
   page.on('request', (request) => {
@@ -83,11 +98,12 @@ async function runViewport(browser, siteUrl, viewport) {
   await dialog.waitFor({ state: 'visible', timeout: 10000 });
   check(`[${label}] popup opens with aria-modal`, (await dialog.getAttribute('aria-modal')) === 'true');
   check(`[${label}] popup stage is username`, (await dialog.getAttribute('data-stage')) === 'username');
-  check(`[${label}] popup title names selected reward`, (await dialog.locator('#claim-dialog-title').innerText()).includes('Claim AURORA GRAGON'));
+  check(`[${label}] popup title names selected reward`, lower(await dialog.locator('#claim-dialog-title').innerText()).includes('claim aurora gragon'));
   check(`[${label}] landing stays mounted behind popup`, await page.locator('main#main-content').isVisible());
   check(`[${label}] landing h1 still present while popup open`, (await page.locator('h1').count()) === 1);
   const input = page.locator('#claim-username');
   await input.waitFor({ state: 'visible' });
+  await page.waitForFunction(() => document.activeElement?.id === 'claim-username', null, { timeout: 3000 }).catch(() => undefined);
   check(`[${label}] username input focused`, await input.evaluate((el) => el === document.activeElement));
   check(`[${label}] body scroll locked`, (await page.evaluate(() => document.body.style.overflow)) === 'hidden');
   await shot('02-username-popup');
@@ -116,12 +132,22 @@ async function runViewport(browser, siteUrl, viewport) {
   const review = dialog.getByTestId('claim-review');
   await review.waitFor({ state: 'visible', timeout: 5000 });
   check(`[${label}] confirmation stage shown`, (await dialog.getAttribute('data-stage')) === 'review');
-  const reviewText = await review.innerText();
-  check(`[${label}] confirmation shows selected item`, reviewText.includes('AURORA GRAGON') && reviewText.includes('Selected item'));
-  check(`[${label}] confirmation shows username`, reviewText.includes(username) && reviewText.includes('Roblox username'));
+  const reviewText = lower(await review.innerText());
+  check(`[${label}] confirmation shows selected item`, reviewText.includes('aurora gragon') && reviewText.includes('selected item'));
+  check(`[${label}] confirmation shows username`, reviewText.includes(lower(username)) && reviewText.includes('roblox username'));
   const reviewImage = review.locator('img');
   check(`[${label}] confirmation shows reward artwork`, (await reviewImage.count()) === 1 && (await reviewImage.getAttribute('src')) === '/assets/images/aurora-gragon-320.webp');
-  check(`[${label}] reward artwork loaded`, await reviewImage.evaluate((img) => img.complete && img.naturalWidth > 0));
+  const artworkLoaded = await reviewImage
+    .evaluate(async (img) => {
+      try {
+        await img.decode();
+      } catch {
+        /* fall through to the naturalWidth check */
+      }
+      return img.complete && img.naturalWidth > 0;
+    })
+    .catch(() => false);
+  check(`[${label}] reward artwork loaded`, artworkLoaded);
   check(`[${label}] locker not rendered before VERIFY`, (await dialog.locator('[data-component="ContentLockerIntegration"]').count()) === 0);
   await shot('04-confirmation');
 
@@ -129,9 +155,9 @@ async function runViewport(browser, siteUrl, viewport) {
   await review.getByRole('button', { name: 'Verify', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
   const lockerHeading = await dialog.locator('#claim-dialog-title').innerText();
-  check(`[${label}] locker stage heading keeps selected item`, lockerHeading.replace(/\s+/g, ' ').includes('Claiming: AURORA GRAGON'), lockerHeading);
-  const lockerText = await dialog.innerText();
-  check(`[${label}] locker stage keeps username`, lockerText.includes(username));
+  check(`[${label}] locker stage heading keeps selected item`, lower(lockerHeading).includes('claiming: aurora gragon'), lockerHeading);
+  const lockerText = lower(await dialog.innerText());
+  check(`[${label}] locker stage keeps username`, lockerText.includes(lower(username)));
   const region = dialog.locator('[data-component="ContentLockerIntegration"]');
   check(`[${label}] AdnMedia integration region rendered inside locker modal`, (await region.count()) === 1);
   const regionState = await region.getAttribute('data-state');
@@ -141,7 +167,8 @@ async function runViewport(browser, siteUrl, viewport) {
   check(`[${label}] h1 still mounted while locker open`, (await page.locator('h1').count()) === 1);
 
   if (regionState === 'documentation_required') {
-    check(`[${label}] unconfigured locker shows honest pending copy`, /Verification not configured/.test(await region.innerText()) && /AdnMedia not connected/.test(await region.innerText()));
+    const pendingCopy = lower(await region.innerText());
+    check(`[${label}] unconfigured locker shows honest pending copy`, pendingCopy.includes('verification not configured') && pendingCopy.includes('adnmedia not connected'));
     check(`[${label}] no offers or links are fabricated in pending locker`, (await region.locator('a[href], button, form, iframe, script, [data-component="AdnMediaOfferCard"]').count()) === 0);
     check(`[${label}] no completion/success claim shown`, !/Verified successfully|Item added|delivered!|completed successfully/i.test(await dialog.innerText()));
   } else {
@@ -206,16 +233,17 @@ async function runViewport(browser, siteUrl, viewport) {
   // ── 5. Reward card entry point (selected item differs) ──────────────────
   await page.getByRole('button', { name: 'Claim TITAN ZERO', exact: true }).first().click();
   await dialog.waitFor({ state: 'visible' });
-  check(`[${label}] reward card opens popup with its own item`, (await dialog.locator('#claim-dialog-title').innerText()).includes('Claim TITAN ZERO'));
+  check(`[${label}] reward card opens popup with its own item`, lower(await dialog.locator('#claim-dialog-title').innerText()).includes('claim titan zero'));
   await page.locator('#claim-username').fill('QA_Tester_02');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
   await review.waitFor({ state: 'visible' });
-  check(`[${label}] confirmation inherits card item`, (await review.innerText()).includes('TITAN ZERO'));
+  check(`[${label}] confirmation inherits card item`, lower(await review.innerText()).includes('titan zero'));
   check(`[${label}] confirmation artwork matches card item`, (await review.locator('img').getAttribute('src')) === '/assets/images/titan-zero-320.webp');
   await shot('06-confirmation-card');
   await review.getByRole('button', { name: 'Verify', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
-  check(`[${label}] card locker keeps card item and username`, (await dialog.innerText()).includes('TITAN ZERO') && (await dialog.innerText()).includes('QA_Tester_02'));
+  const cardLockerText = lower(await dialog.innerText());
+  check(`[${label}] card locker keeps card item and username`, cardLockerText.includes('titan zero') && cardLockerText.includes('qa_tester_02'));
   // Close via backdrop click in the empty margin left of the dialog.
   await page.mouse.click(3, Math.floor(viewport.height / 2));
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
@@ -231,7 +259,8 @@ async function runViewport(browser, siteUrl, viewport) {
   await page.locator('#claim-username').fill('QA_Tester_03');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
   await review.waitFor({ state: 'visible' });
-  check(`[${label}] item page confirmation shows item + username`, (await review.innerText()).includes('AURORA GRAGON') && (await review.innerText()).includes('QA_Tester_03'));
+  const itemReview = lower(await review.innerText());
+  check(`[${label}] item page confirmation shows item + username`, itemReview.includes('aurora gragon') && itemReview.includes('qa_tester_03'));
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
 
@@ -244,11 +273,11 @@ async function runViewport(browser, siteUrl, viewport) {
   await page.locator('#claim-username').fill('QA_Tester_04');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
   await review.waitFor({ state: 'visible' });
-  const serverReview = await review.innerText();
-  check(`[${label}] server confirmation shows server + username`, serverReview.includes('Private Server #1') && serverReview.includes('Server ID: 2e9a-4f2b') && serverReview.includes('QA_Tester_04'));
+  const serverReview = lower(await review.innerText());
+  check(`[${label}] server confirmation shows server + username`, serverReview.includes('private server #1') && serverReview.includes('server id: 2e9a-4f2b') && serverReview.includes('qa_tester_04'));
   await review.getByRole('button', { name: 'Verify', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
-  check(`[${label}] server locker stage shows Joining + server`, (await dialog.innerText()).includes('Joining: Private Server #1'));
+  check(`[${label}] server locker stage shows Joining + server`, lower(await dialog.innerText()).includes('joining: private server #1'));
   check(`[${label}] server locker hosts AdnMedia region`, (await dialog.locator('[data-component="ContentLockerIntegration"]').count()) === 1);
   await shot('07-server-locker');
   await dialog.getByRole('button', { name: 'Change username' }).click();
@@ -257,7 +286,7 @@ async function runViewport(browser, siteUrl, viewport) {
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
 
   check(`[${label}] no uncaught page errors`, pageErrors.length === 0, pageErrors.join(' | '));
-  check(`[${label}] no console errors`, consoleErrors.length === 0, consoleErrors.join(' | '));
+  check(`[${label}] no site console errors`, consoleErrors.length === 0, consoleErrors.join(' | '));
 
   await context.close();
   return {
@@ -266,6 +295,7 @@ async function runViewport(browser, siteUrl, viewport) {
     checks,
     requestHosts: [...requestHosts],
     requestedScripts: [...new Set(requestedScripts)],
+    injectedHudBlockedByCsp: injectedHudBlocked.length,
   };
 }
 
