@@ -12,16 +12,17 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-behavior: smooth;
-  scrollbar-color: #24304d var(--bg-deep);
+  scrollbar-color: #3a4138 var(--bg-deep);
 }
 
 body {
   min-height: 100vh;
   background-color: var(--bg);
   background-image:
-    radial-gradient(1100px 620px at 12% -8%, rgba(0, 229, 255, 0.09), transparent 60%),
-    radial-gradient(900px 620px at 92% 4%, rgba(139, 92, 246, 0.12), transparent 62%),
-    radial-gradient(800px 520px at 50% 110%, rgba(16, 185, 129, 0.06), transparent 65%);
+    radial-gradient(960px 560px at 6% -8%, rgba(227, 180, 94, 0.085), transparent 64%),
+    radial-gradient(860px 560px at 96% 2%, rgba(95, 179, 151, 0.07), transparent 64%),
+    radial-gradient(760px 500px at 50% 112%, rgba(210, 124, 69, 0.05), transparent 68%),
+    linear-gradient(180deg, #0c100e 0%, #090c0b 48%, #070a09 100%);
   background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
@@ -49,8 +50,8 @@ h2,
 h3,
 h4 {
   font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  line-height: 1.14;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
@@ -75,6 +76,10 @@ button {
   border: 0;
 }
 
+button:disabled {
+  cursor: not-allowed;
+}
+
 ul,
 ol {
   list-style: none;
@@ -87,14 +92,14 @@ dd {
 }
 
 :focus-visible {
-  outline: 2px solid var(--cyan);
+  outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
   border-radius: 6px;
 }
 
 ::selection {
-  background: rgba(0, 229, 255, 0.32);
-  color: #fff;
+  background: rgba(227, 180, 94, 0.34);
+  color: #fffaf0;
 }
 
 [hidden] {
@@ -136,11 +141,11 @@ dd {
   left: 0.75rem;
   z-index: 200;
   padding: 0.7rem 1.1rem;
-  border-radius: 12px;
-  background: var(--cyan);
+  border-radius: 11px;
+  background: var(--grad-primary);
   color: var(--ink-on-accent);
   font-weight: 800;
-  transform: translateY(-160%);
+  transform: translateY(-180%);
   transition: transform 0.2s var(--ease-out);
 }
 

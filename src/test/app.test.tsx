@@ -49,6 +49,11 @@ describe('home page', () => {
     expect(screen.getByText('Private Server #1')).toBeInTheDocument();
     expect(screen.getByText('2e9a-4f2b')).toBeInTheDocument();
     expect(screen.getByText('All 23 rewards.')).toBeInTheDocument();
+    // The visitor-facing site no longer links to or mentions the reference website.
+    expect(document.body.innerHTML).not.toMatch(/lionrblx|blogspot/i);
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).queryByRole('link', { name: /reference|lionrblx|blogspot/i })).not.toBeInTheDocument();
+    expect(within(footer).getByRole('link', { name: 'All Rewards' })).toHaveAttribute('href', '/rewards');
   });
 
   it('filters rewards live from the search box and shows a helpful empty state', async () => {
@@ -237,8 +242,14 @@ describe('claim popup journey', () => {
     // VERIFY opens the locker stage inside the same centered popup, landing still mounted behind it.
     await user.click(within(review).getByRole('button', { name: /^Verify$/ }));
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 2, name: 'Claiming: AURORA GRAGON' })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { level: 2, name: 'Unlock Your Reward' })).toBeInTheDocument(),
     );
+    // Animated showcase displays the exact selected reward artwork + name.
+    const showcase = dialog.querySelector('[data-component="RewardShowcase"]');
+    expect(showcase).toHaveTextContent('Your reward is waiting!');
+    expect(showcase).toHaveTextContent('AURORA GRAGON');
+    expect(showcase?.querySelector('img')).toHaveAttribute('src', '/assets/images/aurora-gragon-320.webp');
+    expect(within(dialog).getByLabelText('Unlock progress')).toHaveTextContent('Account');
     expect(dialog).toHaveAttribute('data-stage', 'locker');
     expect(screen.getByRole('heading', { level: 1, name: 'Steal An Egg' })).toBeInTheDocument();
     expect(within(dialog).getByText('Roblox', { selector: '.claim-locker-summary__user span' })).toBeInTheDocument();
@@ -263,17 +274,17 @@ describe('claim popup journey', () => {
     expect(offerArticles).toHaveLength(4);
     expect(within(offerArticles[0]).getByText('Provider Offer 1')).toBeInTheDocument();
     expect(within(offerArticles[0]).getByText('Provider conversion 1')).toBeInTheDocument();
-    expect(within(offerArticles[0]).getByRole('button', { name: 'Select offer: Provider Offer 1' })).toBeInTheDocument();
+    expect(within(offerArticles[0]).getByRole('button', { name: 'Select Offer: Provider Offer 1' })).toBeInTheDocument();
     expect(within(locker).queryByText('Provider Offer 5')).not.toBeInTheDocument();
     expect(within(locker).getByRole('status')).toHaveTextContent(
       'Select an offer and open it. Nothing is marked complete until AdBlueMedia confirms completion for this visit.',
     );
 
     // Selecting highlights the offer and exposes only its provider link.
-    await user.click(within(offerArticles[1]).getByRole('button', { name: 'Select offer: Provider Offer 2' }));
+    await user.click(within(offerArticles[1]).getByRole('button', { name: 'Select Offer: Provider Offer 2' }));
     expect(within(locker).getByRole('article', { name: 'Provider Offer 2' })).toHaveClass('is-selected');
     expect(within(locker).getByRole('heading', { level: 3, name: 'Provider Offer 2' })).toBeInTheDocument();
-    const openLink = within(locker).getByRole('link', { name: 'Open offer: Provider Offer 2' });
+    const openLink = within(locker).getByRole('link', { name: 'Open Offer: Provider Offer 2' });
     expect(openLink).toHaveAttribute('href', 'https://offers.example.test/click/2');
     expect(openLink).toHaveAttribute('target', '_blank');
     expect(openLink.getAttribute('rel')).toContain('noopener');
@@ -409,7 +420,7 @@ describe('private servers page and join flow', () => {
     expect(within(review).getByText('Roblox', { selector: '.roblox-profile__username' })).toBeInTheDocument();
     await user.click(within(review).getByRole('button', { name: /^Verify$/ }));
 
-    await screen.findByRole('heading', { level: 2, name: 'Joining: Private Server #1' });
+    await screen.findByRole('heading', { level: 2, name: 'Unlock Your Reward' });
     const offersCall = calls.find((call) => call.url === '/api/adbluemedia/offers');
     expect(offersCall).toBeDefined();
     expect(JSON.parse(String(offersCall?.init?.body))).toEqual({

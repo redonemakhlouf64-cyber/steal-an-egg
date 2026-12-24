@@ -118,6 +118,7 @@ const forbidden = [
   'cdn.jsdelivr.net',
   'unpkg.com',
   'cdnjs.cloudflare.com',
+  'lionrblx.blogspot.com',
 ];
 const htmlFiles = [notFoundFile, ...routes.map(fileForRoute)];
 for (const file of htmlFiles) {
@@ -126,14 +127,13 @@ for (const file of htmlFiles) {
     check(!html.toLowerCase().includes(token.toLowerCase()), `no forbidden reference "${token}" in ${path.relative(distDir, file)}`);
   }
 }
-// The only external URLs allowed in built pages are schema.org context and the reference link.
+// The only external URLs allowed in built pages are the site origin and schema.org context.
 const homeHtml = await readFile(path.join(distDir, 'index.html'), 'utf8');
 const externalUrls = [...new Set(homeHtml.match(/https?:\/\/[^\s"'<>]+/g) ?? [])];
 const allowedExternal = (url) =>
   url.startsWith('https://steal-an-egg-o9qg.netlify.app') ||
   url.startsWith('https://schema.org') ||
-  url.startsWith('http://www.w3.org/') ||
-  url.startsWith('https://lionrblx.blogspot.com');
+  url.startsWith('http://www.w3.org/');
 for (const url of externalUrls) check(allowedExternal(url), `external URL allowed: ${url}`);
 
 // 5. CSS/JS bundle hygiene and size report.
@@ -159,6 +159,7 @@ check(bundleText.includes('ContentLockerIntegration'), 'built bundle contains th
 check(!/cloudfront\.net|check2\.php|feed\.php|lf9beca|fptWf/i.test(bundleText), 'no direct third-party locker endpoints in JS/CSS bundles');
 check(!/https?:\/\/[^"'\s]*adbluemedia/i.test(bundleText), 'no external adbluemedia URLs in JS/CSS bundles');
 check(!/ADBLUEMEDIA_API_KEY\s*[:=]\s*["'][^"']+["']/i.test(bundleText), 'no literal AdBlueMedia API key in JS/CSS bundles');
+check(!bundleText.includes('blogspot.com'), 'no reference-domain URL in JS/CSS/HTML bundles');
 check(bundleText.includes('/api/adbluemedia/offers') && bundleText.includes('/api/adbluemedia/verify'), 'bundle uses same-origin AdBlueMedia functions');
 for (const deceptive of ['ROBLOX VERIFICATION', 'TRANSFER HELD', 'VERIFY & CLAIM ITEM', 'Action Required!']) {
   check(!bundleText.includes(deceptive), `no deceptive reference copy "${deceptive}" in built bundles`);

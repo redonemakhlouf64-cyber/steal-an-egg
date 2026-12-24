@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { categories } from '../../data/catalog';
 import { SITE } from '../../data/site';
-import { Icon } from '../ui/Icon';
 
 export function Footer() {
   return (
@@ -46,9 +45,7 @@ export function Footer() {
                 <Link to="/servers">Private Servers</Link>
               </li>
               <li>
-                <a href={SITE.referenceUrl} target="_blank" rel="noopener noreferrer">
-                  Reference catalog <Icon name="external" size={13} />
-                </a>
+                <Link to="/rewards">Browse all rewards</Link>
               </li>
             </ul>
           </nav>
@@ -59,12 +56,6 @@ export function Footer() {
             © 2026 Steal An Egg Rewards. Game names, artwork and trademarks belong to their respective owners. Not
             affiliated with Roblox Corporation or the game&apos;s developers. Reward delivery is not available in this
             build.
-          </p>
-          <p>
-            Reference:{' '}
-            <a href={SITE.referenceUrl} target="_blank" rel="noopener noreferrer">
-              {SITE.referenceHost}
-            </a>
           </p>
         </div>
       </div>

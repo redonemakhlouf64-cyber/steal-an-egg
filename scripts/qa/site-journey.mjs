@@ -135,6 +135,12 @@ async function runViewport(browser, siteUrl, viewport) {
   check(`[${label}] landing title contains Steal An Egg`, (await page.title()).includes('Steal An Egg'), await page.title());
   check(`[${label}] hero h1 is visible`, await page.getByRole('heading', { level: 1, name: 'Steal An Egg' }).isVisible());
   check(`[${label}] hero CLAIM button visible`, await primaryAction.isVisible(), await primaryAction.innerText());
+  const landingHtml = await page.content();
+  check(`[${label}] no visitor-facing reference domain in markup`, !/lionrblx|blogspot/i.test(landingHtml));
+  const referenceLinks = await page.locator('a[href*="blogspot"], a[href*="lionrblx"]').count();
+  check(`[${label}] no visitor-facing link to reference domain`, referenceLinks === 0, `count=${referenceLinks}`);
+  const heroVisualVisible = await page.locator('.hero__poster').isVisible();
+  check(`[${label}] hero artwork frame visible`, heroVisualVisible);
   const landingOverflow = await noHorizontalOverflow(page, label);
   check(`[${label}] landing has no horizontal overflow`, landingOverflow.ok, JSON.stringify(landingOverflow));
   await shot('01-landing');
@@ -201,8 +207,22 @@ async function runViewport(browser, siteUrl, viewport) {
   // ── 3. VERIFY → AdBlueMedia Content Locker stage over the landing ────────
   await review.getByRole('button', { name: 'Verify', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
-  const lockerHeading = await dialog.locator('#claim-dialog-title').innerText();
-  check(`[${label}] locker stage heading keeps selected item`, lower(lockerHeading).includes('claiming: aurora gragon'), lockerHeading);
+  const lockerHeading = (await dialog.locator('#claim-dialog-title').innerText()).trim();
+  check(`[${label}] locker stage heading is Unlock Your Reward`, lower(lockerHeading) === 'unlock your reward', lockerHeading);
+  const lockerEyebrow = lower(await dialog.locator('.locker-heading__eyebrow').innerText());
+  check(`[${label}] locker eyebrow names the selected claim`, lockerEyebrow.includes('claiming aurora gragon'), lockerEyebrow);
+  const stepsText = lower(await dialog.locator('.locker-steps').innerText());
+  check(`[${label}] progress indicator shows Account, Reward and Unlock`, stepsText.includes('account') && stepsText.includes('reward') && stepsText.includes('unlock'), stepsText);
+  const showcase = dialog.locator('[data-component="RewardShowcase"]');
+  check(`[${label}] selected reward showcase visible at top`, await showcase.isVisible());
+  const showcaseText = lower(await showcase.innerText());
+  check(`[${label}] showcase shows actual selected reward name and waiting copy`, showcaseText.includes('aurora gragon') && showcaseText.includes('your reward is waiting!'), showcaseText);
+  const showcaseImg = showcase.locator('img');
+  check(`[${label}] showcase uses actual selected reward artwork`, (await showcaseImg.getAttribute('src')) === '/assets/images/aurora-gragon-320.webp', (await showcaseImg.getAttribute('src')) ?? 'missing');
+  check(`[${label}] showcase artwork loaded`, await imageLoaded(showcaseImg));
+  check(`[${label}] showcase renders animated layers`, (await showcase.locator('.reward-showcase__float').count()) === 1 && (await showcase.locator('.reward-showcase__art').count()) === 1 && (await showcase.locator('.reward-showcase__particle').count()) >= 4);
+  check(`[${label}] showcase tier is derived from selected reward tag`, (await showcase.getAttribute('data-tier')) === 'uncommon', (await showcase.getAttribute('data-tier')) ?? 'missing');
+  check(`[${label}] showcase does not claim delivery`, !/delivered|added to your account|sent to roblox/i.test(showcaseText), showcaseText);
   const lockerSummary = lower(await dialog.locator('.claim-locker-summary').innerText());
   check(`[${label}] locker stage keeps username, user ID and selected item`, lockerSummary.includes('roblox') && lockerSummary.includes('id 1') && lockerSummary.includes('aurora gragon'), lockerSummary);
   const region = dialog.locator('[data-component="ContentLockerIntegration"]');
@@ -228,19 +248,20 @@ async function runViewport(browser, siteUrl, viewport) {
       check(`[${label}] offer shows provider conversion text`, description.length > 0, description);
       await shot('06-locker-offers');
 
-      await firstCard.getByRole('button', { name: /^Select offer:/ }).click();
+      await firstCard.getByRole('button', { name: /^Select Offer:/ }).click();
       check(`[${label}] selecting an offer highlights it`, (await firstCard.getAttribute('data-selected')) === 'true' && (await firstCard.getAttribute('class'))?.includes('is-selected') === true);
       const selectedPanel = region.locator('[data-component="AdBlueMediaSelectedOffer"]');
       await selectedPanel.waitFor({ state: 'visible', timeout: 5000 });
       check(`[${label}] selected offer panel shows provider title`, lower(await selectedPanel.innerText()).includes(lower(title)));
-      const openLink = region.getByRole('link', { name: /^Open offer:/ });
+      const openLink = region.getByRole('link', { name: /^Open Offer:/ });
       const href = (await openLink.getAttribute('href')) ?? '';
       check(`[${label}] selected offer exposes a real http(s) provider link`, /^https?:\/\//.test(href), href);
       check(`[${label}] provider link opens safely in a new tab`, (await openLink.getAttribute('target')) === '_blank' && ((await openLink.getAttribute('rel')) ?? '').includes('noopener'));
       const status = region.locator('[data-component="AdBlueMediaVerification"]');
       check(`[${label}] selecting/opening alone never marks completion`, (await status.getAttribute('data-state')) === 'idle' && (await region.locator('[data-completed="true"]').count()) === 0);
       check(`[${label}] no verification poll starts until an offer is actually opened`, verifyRequests.length === 0, `verifyRequests=${verifyRequests.length}`);
-      check(`[${label}] no fake success copy shown`, !/verified successfully|item added|delivered!|completed successfully/i.test(await dialog.innerText()));
+      const beforeOpenText = lower(await dialog.innerText());
+      check(`[${label}] no fake success copy shown`, !/verified successfully|item added|delivered!|completed successfully|unlock success/i.test(beforeOpenText), beforeOpenText.slice(0, 180));
     }
   }
 
@@ -316,6 +337,9 @@ async function runViewport(browser, siteUrl, viewport) {
   const cardLockerRegion = dialog.locator('[data-component="ContentLockerIntegration"]');
   const cardLockerText = lower(await dialog.locator('.claim-locker-summary').innerText());
   check(`[${label}] card locker keeps card item and username`, cardLockerText.includes('titan zero') && cardLockerText.includes('builderman'));
+  const cardShowcase = dialog.locator('[data-component="RewardShowcase"]');
+  check(`[${label}] card locker showcase uses the card reward artwork`, (await cardShowcase.locator('img').getAttribute('src')) === '/assets/images/titan-zero-320.webp' && lower(await cardShowcase.innerText()).includes('titan zero'));
+  check(`[${label}] card locker showcase tier follows the card tag`, (await cardShowcase.getAttribute('data-tier')) === 'epic', (await cardShowcase.getAttribute('data-tier')) ?? 'missing');
   check(`[${label}] card locker loads real offers`, (await cardLockerRegion.getAttribute('data-state')) === 'ready' && (await cardLockerRegion.locator('[data-component="AdBlueMediaOfferCard"]').count()) > 0);
   // Close via backdrop click in the empty margin left of the dialog.
   await page.mouse.click(3, Math.floor(viewport.height / 2));

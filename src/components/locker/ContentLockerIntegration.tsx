@@ -13,6 +13,7 @@ import {
   type AdBlueMediaVerificationState,
 } from './AdBlueMediaConfig';
 import { AdBlueMediaLocker } from './AdBlueMediaLocker';
+import { RewardShowcase } from './RewardShowcase';
 import { Icon } from '../ui/Icon';
 
 export interface ContentLockerContext {
@@ -25,6 +26,12 @@ export interface ContentLockerContext {
   robloxUserId?: number;
   /** Real Roblox avatar thumbnail URL, when available. */
   avatarUrl?: string | null;
+  /** Real local artwork of the selected catalog reward, when available. */
+  image?: string | null;
+  /** Catalog tag of the selected reward, when available. */
+  tag?: string | null;
+  /** Category label for rewards or server detail for private servers. */
+  detail?: string | null;
 }
 
 export interface ContentLockerIntegrationProps {
@@ -301,6 +308,8 @@ export function ContentLockerIntegration({
     setIsPolling(true);
   }
 
+  const unlockComplete = loadState === 'ready' && verification === 'completed';
+
   return (
     <section
       className={`locker-integration locker-integration--${position} ${className ?? ''}`.trim()}
@@ -312,6 +321,42 @@ export function ContentLockerIntegration({
       data-context={context.kind}
       data-roblox-user-id={context.robloxUserId}
     >
+      <div className="locker-progress" data-component="LockerProgress">
+        <ol className="locker-steps" aria-label={copy.stepsLabel}>
+          <li className="locker-step is-done" data-step="account">
+            <span className="locker-step__marker" aria-hidden="true">
+              <Icon name="check" size={14} />
+            </span>
+            <span className="locker-step__label">{copy.stepAccount}</span>
+          </li>
+          <li className="locker-step is-done" data-step="reward">
+            <span className="locker-step__marker" aria-hidden="true">
+              <Icon name="check" size={14} />
+            </span>
+            <span className="locker-step__label">{copy.stepReward}</span>
+          </li>
+          <li
+            className={`locker-step${unlockComplete ? ' is-done' : ' is-current'}`}
+            data-step="unlock"
+            aria-current={unlockComplete ? undefined : 'step'}
+          >
+            <span className="locker-step__marker" aria-hidden="true">
+              <Icon name={unlockComplete ? 'check' : 'lock'} size={14} />
+            </span>
+            <span className="locker-step__label">{copy.stepUnlock}</span>
+          </li>
+        </ol>
+      </div>
+
+      <RewardShowcase
+        kind={context.kind}
+        name={context.name}
+        selectionId={context.selectionId}
+        image={context.image}
+        tag={context.tag}
+        detail={context.detail}
+      />
+
       {loadState === 'loading' && (
         <div
           className="adn-locker adn-locker--loading"

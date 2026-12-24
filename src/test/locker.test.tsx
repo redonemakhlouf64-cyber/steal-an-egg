@@ -2,10 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AdBlueMediaOfferCard,
+  AdBlueMediaLocker,
   AdBlueMediaVerification,
   ContentLockerIntegration,
+  RewardShowcase,
   adBlueMediaConfig,
+  rewardTierFor,
   getAdBlueMediaIntegrationState,
   isUsernameValid,
   safeHttpUrl,
@@ -234,10 +236,10 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
     expect(offerArticles[0]).toHaveAttribute('data-completed', 'false');
     expect(within(region).getByRole('status')).toHaveTextContent('Nothing is marked complete');
 
-    await userEvent.setup().click(within(offerArticles[0]).getByRole('button', { name: 'Select offer: Provider Offer 1' }));
-    const openLink = within(region).getByRole('link', { name: 'Open offer: Provider Offer 1' });
+    await userEvent.setup().click(within(offerArticles[0]).getByRole('button', { name: 'Select Offer: Provider Offer 1' }));
+    const openLink = within(region).getByRole('link', { name: 'Open Offer: Provider Offer 1' });
     expect(openLink).toHaveAttribute('href', 'https://offers.example.test/click/1');
-    expect(within(offerArticles[0]).getByText('Selected offer')).toBeInTheDocument();
+    expect(within(offerArticles[0]).getAllByText('Selected')[0]).toBeInTheDocument();
 
     // Opening the offer starts real checks; the first pending response must not unlock.
     fireEvent.click(openLink);
@@ -257,7 +259,7 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
       'AdBlueMedia confirmed completion of the selected offer for this visit.',
     );
     expect(within(region).getByRole('article', { name: 'Provider Offer 1' })).toHaveAttribute('data-completed', 'true');
-    expect(within(region).getByText('Completed')).toBeInTheDocument();
+    expect(within(region).getAllByText('Completed').length).toBeGreaterThan(0);
 
     // Polling stops after confirmed completion.
     await new Promise((resolve) => setTimeout(resolve, 80));
@@ -290,8 +292,8 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
     render(<ContentLockerIntegration context={context} />);
     const region = screen.getByRole('region', { name: 'AdBlueMedia verification' });
     await waitFor(() => expect(region).toHaveAttribute('data-state', 'ready'));
-    await user.click(within(region).getByRole('button', { name: 'Select offer: Provider Offer 1' }));
-    fireEvent.click(within(region).getByRole('link', { name: 'Open offer: Provider Offer 1' }));
+    await user.click(within(region).getByRole('button', { name: 'Select Offer: Provider Offer 1' }));
+    fireEvent.click(within(region).getByRole('link', { name: 'Open Offer: Provider Offer 1' }));
 
     await waitFor(() => expect(within(region).getByRole('status')).toHaveAttribute('data-state', 'failed'));
     expect(within(region).getByRole('status')).toHaveTextContent(
@@ -319,17 +321,17 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
 describe('AdBlueMedia presentational pieces', () => {
   it('blocks an unsafe action URL and shows the unavailable action instead of a link', () => {
     const unsafe: AdBlueMediaOffer = { ...makeClientOffer(1), actionUrl: 'javascript:alert(1)' };
-    const missing: AdBlueMediaOffer = { ...makeClientOffer(2), actionUrl: null };
     render(
-      <>
-        <AdBlueMediaOfferCard offer={unsafe} selected onSelect={() => undefined} />
-        <AdBlueMediaOfferCard offer={missing} selected onSelect={() => undefined} />
-      </>,
+      <AdBlueMediaLocker
+        context={context}
+        offers={[unsafe]}
+        selectedOfferId={unsafe.id}
+        verification="idle"
+        onSelectOffer={() => undefined}
+      />,
     );
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
-    const unavailable = screen.getAllByRole('button', { name: 'Offer link unavailable' });
-    expect(unavailable).toHaveLength(2);
-    for (const button of unavailable) expect(button).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Offer link unavailable' })).toBeDisabled();
   });
 
   it('renders status strictly from the supplied verification state', () => {
@@ -356,5 +358,79 @@ describe('AdBlueMedia presentational pieces', () => {
 
   it('keeps the Roblox fixture helper and profile fixture consistent', () => {
     expect(robloxProfileResponse.profile.username).toBe('Roblox');
+  });
+});
+
+describe('RewardShowcase', () => {
+  it('presents the exact selected reward artwork, tag, category and waiting copy', () => {
+    render(
+      <RewardShowcase
+        kind="reward"
+        name="PUMPKIN GOLEM"
+        selectionId="pumpkin-golem"
+        image="/assets/images/pumpkin-golem-320.webp"
+        tag="SPECIAL"
+        detail="Pets"
+      />,
+    );
+    const showcase = screen.getByRole('region', { name: 'Selected Reward: PUMPKIN GOLEM' });
+    expect(showcase).toHaveAttribute('data-component', 'RewardShowcase');
+    expect(showcase).toHaveAttribute('data-tier', 'epic');
+    expect(showcase).toHaveTextContent('Selected Reward');
+    expect(showcase).toHaveTextContent('PUMPKIN GOLEM');
+    expect(showcase).toHaveTextContent('SPECIAL');
+    expect(showcase).toHaveTextContent('Pets');
+    expect(showcase).toHaveTextContent('Your reward is waiting!');
+    expect(showcase).toHaveTextContent('Complete an offer below to unlock it.');
+    expect(within(showcase).getByRole('img', { name: 'PUMPKIN GOLEM artwork' })).toHaveAttribute(
+      'src',
+      '/assets/images/pumpkin-golem-320.webp',
+    );
+    expect(showcase.querySelectorAll('.reward-showcase__particle').length).toBeGreaterThanOrEqual(4);
+    expect(showcase).not.toHaveTextContent(/delivered|granted|added to your account/i);
+  });
+
+  it('renders a different selected reward and a server fallback from the same component', () => {
+    const { rerender } = render(
+      <RewardShowcase
+        kind="reward"
+        name="TITAN ZERO"
+        selectionId="titan-zero"
+        image="/assets/images/titan-zero-320.webp"
+        tag="HOT"
+        detail="Pets"
+      />,
+    );
+    let showcase = screen.getByRole('region', { name: 'Selected Reward: TITAN ZERO' });
+    expect(showcase).toHaveAttribute('data-tier', 'epic');
+    expect(within(showcase).getByRole('img')).toHaveAttribute('src', '/assets/images/titan-zero-320.webp');
+
+    rerender(
+      <RewardShowcase
+        kind="server"
+        name="Private Server #1"
+        selectionId="2e9a-4f2b"
+        image={null}
+        detail="Server ID: 2e9a-4f2b · 0 of 1 people max"
+      />,
+    );
+    showcase = screen.getByRole('region', { name: 'Selected Server: Private Server #1' });
+    expect(showcase).toHaveAttribute('data-kind', 'server');
+    expect(showcase).toHaveAttribute('data-tier', 'server');
+    expect(showcase).toHaveTextContent('Your private server is waiting!');
+    expect(showcase).toHaveTextContent('2e9a-4f2b');
+    expect(within(showcase).queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('derives visual tiers only from the existing reward tag', () => {
+    expect(rewardTierFor('MYTHIC')).toBe('mythic');
+    expect(rewardTierFor('ONLY 1 LEFT')).toBe('mythic');
+    expect(rewardTierFor('EXCLUSIVE')).toBe('legendary');
+    expect(rewardTierFor('LIMITED')).toBe('legendary');
+    expect(rewardTierFor('HOT')).toBe('epic');
+    expect(rewardTierFor('SPECIAL')).toBe('epic');
+    expect(rewardTierFor('NEW DROP')).toBe('uncommon');
+    expect(rewardTierFor(null)).toBe('standard');
+    expect(rewardTierFor('SPECIAL', 'server')).toBe('server');
   });
 });

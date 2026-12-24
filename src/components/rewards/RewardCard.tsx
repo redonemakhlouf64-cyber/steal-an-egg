@@ -20,7 +20,7 @@ export function RewardCard({ item, showCategory = false, eager = false }: Reward
   const titleId = `reward-${item.slug}-title`;
 
   return (
-    <article className="reward-card" aria-labelledby={titleId}>
+    <article className="reward-card" data-category={item.category} aria-labelledby={titleId}>
       {item.tag && <span className="reward-card__tag">{item.tag}</span>}
       <Link to={href} className="reward-card__art" aria-label={`View ${item.name}`} tabIndex={-1}>
         <RewardImage

@@ -515,35 +515,43 @@ function ClaimDialog({ target, isClosing, onClose }: ClaimDialogProps) {
 
         {stage === 'locker' && profile && (
           <div className="claim-popup__stage claim-popup__stage--locker" ref={stageRef} tabIndex={-1}>
-            <h2 className="claim-popup__claim-title" id={titleId}>
-              <span>{verb}:</span> <strong>{target.name}</strong>
-            </h2>
-            <p className="claim-popup__stage-desc" id={descId}>
-              {verification.description}
-            </p>
+            <div className="locker-heading">
+              <div className="locker-heading__copy">
+                <p className="claim-popup__eyebrow locker-heading__eyebrow">
+                  <Icon name={isReward ? 'gift' : 'server'} size={14} />
+                  {verb} {target.name}
+                </p>
+                <h2 className="claim-popup__title locker-heading__title" id={titleId}>
+                  Unlock Your Reward
+                </h2>
+                <p className="claim-popup__desc claim-popup__stage-desc" id={descId}>
+                  {verification.description}
+                </p>
+              </div>
 
-            <div className="claim-locker-summary">
-              <span className="claim-locker-summary__user">
-                {profile.avatarUrl && !avatarFailed ? (
-                  <img
-                    className="claim-locker-summary__avatar"
-                    src={profile.avatarUrl}
-                    alt=""
-                    width={20}
-                    height={20}
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    onError={() => setAvatarFailed(true)}
-                  />
-                ) : (
-                  <Icon name="user" size={13} />
-                )}
-                <span>{profile.username}</span>
-                <span className="claim-locker-summary__id">ID {profile.id}</span>
-              </span>
-              <span className="claim-locker-summary__item">
-                {isReward ? review.itemLabel : review.itemLabelServer}: <strong>{target.name}</strong>
-              </span>
+              <div className="claim-locker-summary">
+                <span className="claim-locker-summary__user">
+                  {profile.avatarUrl && !avatarFailed ? (
+                    <img
+                      className="claim-locker-summary__avatar"
+                      src={profile.avatarUrl}
+                      alt=""
+                      width={20}
+                      height={20}
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarFailed(true)}
+                    />
+                  ) : (
+                    <Icon name="user" size={13} />
+                  )}
+                  <span>{profile.username}</span>
+                  <span className="claim-locker-summary__id">ID {profile.id}</span>
+                </span>
+                <span className="claim-locker-summary__item">
+                  {isReward ? review.itemLabel : review.itemLabelServer}: <strong>{target.name}</strong>
+                </span>
+              </div>
             </div>
 
             <ContentLockerIntegration
@@ -554,6 +562,9 @@ function ClaimDialog({ target, isClosing, onClose }: ClaimDialogProps) {
                 username: profile.username,
                 robloxUserId: profile.id,
                 avatarUrl: profile.avatarUrl,
+                image: target.image ?? null,
+                tag: target.tag ?? null,
+                detail: target.detail ?? null,
               }}
             />
 

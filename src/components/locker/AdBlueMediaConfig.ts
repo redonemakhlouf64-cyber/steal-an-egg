@@ -73,13 +73,24 @@ export interface AdBlueMediaCopy {
   loadingMessage: string;
   loadingStatus: string;
   offerListLabel: string;
+  stepsLabel: string;
+  stepAccount: string;
+  stepReward: string;
+  stepUnlock: string;
   selectedLabel: string;
+  selectedBadge: string;
+  selectedEmpty: string;
+  selectedEmptyHint: string;
   selectLabel: string;
   openOfferLabel: string;
   actionUnavailable: string;
   noOffers: string;
   nextStep: string;
   note: string;
+  verificationIdleTitle: string;
+  verificationCheckingTitle: string;
+  verificationCompletedTitle: string;
+  verificationFailedTitle: string;
   idleVerification: string;
   awaitingVerification: string;
   pendingVerification: string;
@@ -143,15 +154,26 @@ export const adBlueMediaConfig: AdBlueMediaConfig = {
     loadingTitle: 'Loading eligible offers',
     loadingMessage: 'Fetching current offers for this visit from AdBlueMedia.',
     loadingStatus: 'Loading AdBlueMedia offers',
-    offerListLabel: 'Available offers',
-    selectedLabel: 'Selected offer',
-    selectLabel: 'Select offer',
-    openOfferLabel: 'Open offer',
+    offerListLabel: 'Choose an offer',
+    stepsLabel: 'Unlock progress',
+    stepAccount: 'Account',
+    stepReward: 'Reward',
+    stepUnlock: 'Unlock',
+    selectedLabel: 'Selected Offer',
+    selectedBadge: 'Selected',
+    selectedEmpty: 'No offer selected yet',
+    selectedEmptyHint: 'Choose one of the eligible offers below to unlock this step.',
+    selectLabel: 'Select Offer',
+    openOfferLabel: 'Open Offer',
     actionUnavailable: 'Offer link unavailable',
     noOffers: 'No eligible AdBlueMedia offers are currently available. Please try again later.',
     nextStep:
       'Opens in a new tab. Complete the offer requirements there, then return here — completion is checked every 15 seconds.',
     note: 'Only public Roblox profile details are attached to this session. Never enter a Roblox password, PIN, .ROBLOSECURITY cookie or verification code.',
+    verificationIdleTitle: 'Awaiting offer confirmation',
+    verificationCheckingTitle: 'Checking completion…',
+    verificationCompletedTitle: 'Unlock Success',
+    verificationFailedTitle: 'Completion not confirmed',
     idleVerification:
       'Select an offer and open it. Nothing is marked complete until AdBlueMedia confirms completion for this visit.',
     awaitingVerification:

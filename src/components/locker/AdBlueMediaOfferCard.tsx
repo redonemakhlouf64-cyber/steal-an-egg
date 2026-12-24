@@ -1,7 +1,6 @@
 import { useId } from 'react';
 import {
   adBlueMediaConfig,
-  safeHttpUrl,
   type AdBlueMediaConfig,
   type AdBlueMediaOffer,
 } from './AdBlueMediaConfig';
@@ -11,26 +10,27 @@ export interface AdBlueMediaOfferCardProps {
   offer: AdBlueMediaOffer;
   selected: boolean;
   completed?: boolean;
+  /** 1-based display position in the current provider response. */
+  index?: number;
   onSelect: (offer: AdBlueMediaOffer) => void;
-  onOpen?: (offer: AdBlueMediaOffer) => void;
   config?: AdBlueMediaConfig;
 }
 
 /**
  * One real AdBlueMedia offer. Renders only the provider-supplied `anchor`,
- * `conversion` and safe `url`. It never creates offers, descriptions or
- * completion state on its own.
+ * `conversion` and safe `url`. Selecting a card only records the selection;
+ * the Open Offer link lives in the Selected Offer panel and never marks the
+ * offer complete by itself.
  */
 export function AdBlueMediaOfferCard({
   offer,
   selected,
   completed = false,
+  index,
   onSelect,
-  onOpen,
   config = adBlueMediaConfig,
 }: AdBlueMediaOfferCardProps) {
   const titleId = useId();
-  const actionUrl = safeHttpUrl(offer.actionUrl);
   const { copy } = config;
 
   return (
@@ -42,45 +42,48 @@ export function AdBlueMediaOfferCard({
       data-selected={selected ? 'true' : 'false'}
       data-completed={completed ? 'true' : 'false'}
     >
-      <div className="adn-offer__head">
+      <div className="adn-offer__top">
         <span className="adn-offer__media adn-offer__media--fallback" aria-hidden="true">
-          <Icon name="gift" size={18} />
+          <Icon name={completed ? 'checkCircle' : 'gift'} size={18} />
         </span>
-        <div className="adn-offer__heading">
-          <h4 className="adn-offer__title" id={titleId}>
-            {offer.title}
-          </h4>
-          {completed ? (
-            <span className="adn-offer__badge adn-offer__badge--completed">
-              <Icon name="checkCircle" size={11} />
-              {copy.completedBadge}
+        {typeof index === 'number' && (
+          <span className="adn-offer__index" aria-hidden="true">
+            {String(index).padStart(2, '0')}
+          </span>
+        )}
+      </div>
+
+      <div className="adn-offer__heading">
+        <h4 className="adn-offer__title" id={titleId}>
+          {offer.title}
+        </h4>
+        {completed ? (
+          <span className="adn-offer__badge adn-offer__badge--completed">
+            <Icon name="checkCircle" size={11} />
+            {copy.completedBadge}
+          </span>
+        ) : (
+          selected && (
+            <span className="adn-offer__badge">
+              <Icon name="check" size={11} />
+              {copy.selectedBadge}
             </span>
-          ) : (
-            selected && <span className="adn-offer__badge">{copy.selectedLabel}</span>
-          )}
-        </div>
+          )
+        )}
       </div>
 
       {offer.description && <p className="adn-offer__description">{offer.description}</p>}
 
-      {selected ? (
-        actionUrl ? (
-          <a
-            className="adn-offer__action adn-offer__action--primary"
-            href={actionUrl}
-            target="_blank"
-            rel="noopener noreferrer sponsored"
-            onClick={() => onOpen?.(offer)}
-            aria-label={`${copy.openOfferLabel}: ${offer.title}`}
-          >
-            <span>{copy.openOfferLabel}</span>
-            <Icon name="external" size={13} />
-          </a>
-        ) : (
-          <button type="button" className="adn-offer__action" disabled>
-            {copy.actionUnavailable}
-          </button>
-        )
+      {completed ? (
+        <span className="adn-offer__state adn-offer__state--completed">
+          <Icon name="checkCircle" size={14} />
+          {copy.completedBadge}
+        </span>
+      ) : selected ? (
+        <span className="adn-offer__state adn-offer__state--selected">
+          <Icon name="check" size={14} />
+          {copy.selectedBadge}
+        </span>
       ) : (
         <button
           type="button"
@@ -88,7 +91,8 @@ export function AdBlueMediaOfferCard({
           onClick={() => onSelect(offer)}
           aria-label={`${copy.selectLabel}: ${offer.title}`}
         >
-          {copy.selectLabel}
+          <span>{copy.selectLabel}</span>
+          <Icon name="arrowRight" size={14} />
         </button>
       )}
     </article>

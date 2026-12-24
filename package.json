@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "A modern, responsive recreation of the Steal An Egg reward catalog (reference: lionrblx.blogspot.com). Prerendered React + TypeScript + Vite site.",
+  "description": "Steal An Egg rewards — a prerendered React + TypeScript + Vite catalog site with real Roblox profile lookup and AdBlueMedia offers.",
   "engines": {
     "node": ">=22.12"
   },

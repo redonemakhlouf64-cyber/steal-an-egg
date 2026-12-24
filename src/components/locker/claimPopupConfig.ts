@@ -68,6 +68,13 @@ export interface ClaimPopupConfig {
   verification: {
     claimVerb: string;
     joinVerb: string;
+    lockerTitle: string;
+    waitingReward: string;
+    waitingServer: string;
+    progressLabel: string;
+    progressAccount: string;
+    progressOffer: string;
+    progressUnlock: string;
     description: string;
     stepsLabel: string;
     usernameTitle: string;
@@ -144,8 +151,15 @@ export const claimPopupConfig: ClaimPopupConfig = {
   verification: {
     claimVerb: 'Claiming',
     joinVerb: 'Joining',
+    lockerTitle: 'Unlock Your Reward',
+    waitingReward: 'Your reward is waiting!',
+    waitingServer: 'Your private server is waiting!',
+    progressLabel: 'Claim progress',
+    progressAccount: 'Roblox account confirmed',
+    progressOffer: 'Complete an offer below',
+    progressUnlock: 'Completion confirmed by the provider',
     description:
-      'The Roblox profile is attached. The AdBlueMedia Content Locker below loads real eligible offers and checks completion only through AdBlueMedia.',
+      'Your public Roblox profile is confirmed. Choose an eligible offer below and complete it; AdBlueMedia must confirm completion before this step unlocks.',
     stepsLabel: 'Claim progress',
     usernameTitle: 'Username entered',
     pendingTitle: 'AdBlueMedia verification',
