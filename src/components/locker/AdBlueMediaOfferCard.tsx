@@ -37,6 +37,7 @@ export function AdBlueMediaOfferCard({
     <article
       className={`adn-offer${selected ? ' is-selected' : ''}${completed ? ' is-completed' : ''}`}
       aria-labelledby={titleId}
+      data-component="AdBlueMediaOfferCard"
       data-offer-id={offer.id}
       data-selected={selected ? 'true' : 'false'}
       data-completed={completed ? 'true' : 'false'}

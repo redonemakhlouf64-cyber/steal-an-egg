@@ -50,7 +50,7 @@ export const ROBLOX_USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
 const PROFILE_ENDPOINT = '/api/roblox/profile';
 const LOOKUP_CACHE_TTL_MS = 5 * 60 * 1000;
 const LOOKUP_CACHE_MAX_ENTRIES = 100;
-const REQUEST_TIMEOUT_MS = 12000;
+const REQUEST_TIMEOUT_MS = 25000;
 
 interface CacheEntry {
   expiresAt: number;

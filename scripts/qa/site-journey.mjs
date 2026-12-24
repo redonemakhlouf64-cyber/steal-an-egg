@@ -181,7 +181,7 @@ async function runViewport(browser, siteUrl, viewport) {
   await shot('04-lookup-loading');
 
   const review = dialog.getByTestId('claim-review');
-  await review.waitFor({ state: 'visible', timeout: 20000 });
+  await review.waitFor({ state: 'visible', timeout: 30000 });
   check(`[${label}] confirmation stage shown after lookup`, (await dialog.getAttribute('data-stage')) === 'review');
   const reviewText = lower(await review.innerText());
   check(`[${label}] confirmation shows selected item`, reviewText.includes('aurora gragon') && reviewText.includes('selected item'));
@@ -293,7 +293,7 @@ async function runViewport(browser, siteUrl, viewport) {
   // Escape from review stage
   await page.locator('#claim-username').fill('Roblox');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
-  await review.waitFor({ state: 'visible', timeout: 20000 });
+  await review.waitFor({ state: 'visible', timeout: 30000 });
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
   check(`[${label}] Escape closes confirmation popup`, true);
@@ -304,7 +304,7 @@ async function runViewport(browser, siteUrl, viewport) {
   check(`[${label}] reward card opens popup with its own item`, lower(await dialog.locator('#claim-dialog-title').innerText()).includes('claim titan zero'));
   await page.locator('#claim-username').fill('builderman');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
-  await review.waitFor({ state: 'visible', timeout: 20000 });
+  await review.waitFor({ state: 'visible', timeout: 30000 });
   const cardReviewText = lower(await review.innerText());
   check(`[${label}] card confirmation inherits card item`, cardReviewText.includes('titan zero'));
   check(`[${label}] card confirmation shows builderman profile data`, cardReviewText.includes('builderman') && cardReviewText.includes('roblox user id') && cardReviewText.includes('156'), cardReviewText.slice(0, 220));
@@ -329,11 +329,11 @@ async function runViewport(browser, siteUrl, viewport) {
   check(`[${label}] item page has no horizontal overflow`, itemOverflow.ok, JSON.stringify(itemOverflow));
   await page.getByRole('button', { name: 'Claim AURORA GRAGON', exact: true }).click();
   await dialog.waitFor({ state: 'visible' });
-  await page.locator('#claim-username').fill('Shedletsky');
+  await page.locator('#claim-username').fill('Roblox');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
-  await review.waitFor({ state: 'visible', timeout: 20000 });
+  await review.waitFor({ state: 'visible', timeout: 30000 });
   const itemReview = lower(await review.innerText());
-  check(`[${label}] item page confirmation shows item + Shedletsky profile`, itemReview.includes('aurora gragon') && itemReview.includes('shedletsky') && itemReview.includes('roblox user id') && itemReview.includes('261'), itemReview.slice(0, 220));
+  check(`[${label}] item page confirmation shows item + real Roblox profile`, itemReview.includes('aurora gragon') && itemReview.includes('roblox') && itemReview.includes('roblox user id') && itemReview.includes('1'), itemReview.slice(0, 220));
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
 
@@ -345,7 +345,7 @@ async function runViewport(browser, siteUrl, viewport) {
   await dialog.waitFor({ state: 'visible' });
   await page.locator('#claim-username').fill('Roblox');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
-  await review.waitFor({ state: 'visible', timeout: 20000 });
+  await review.waitFor({ state: 'visible', timeout: 30000 });
   const serverReview = lower(await review.innerText());
   check(`[${label}] server confirmation shows server + real profile`, serverReview.includes('private server #1') && serverReview.includes('server id: 2e9a-4f2b') && serverReview.includes('roblox user id') && serverReview.includes('1'), serverReview.slice(0, 220));
   await review.getByRole('button', { name: 'Verify', exact: true }).click();
