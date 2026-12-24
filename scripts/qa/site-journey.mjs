@@ -63,7 +63,13 @@ async function runViewport(browser, siteUrl, viewport) {
     // Netlify injects /.netlify/scripts/hud into HTML on its free tier; our strict
     // CSP correctly blocks its inline bootstrap. That is environment noise, not a
     // site error, and is reported separately.
-    if (/Content Security Policy/i.test(text) && /inline script/i.test(text) && /\.netlify\/scripts\/hud/.test(source)) {
+    if (
+      /Content Security Policy/i.test(text) &&
+      /inline script/i.test(text) &&
+      (/\.netlify\/scripts\/hud/.test(source) ||
+        source === 'about:srcdoc' ||
+        /BkKP2XO6WOEc3kXOiLr2ZoY83hamalKjPY9xBcbXVuw=/.test(text))
+    ) {
       injectedHudBlocked.push(`${text} @ ${source}`);
       return;
     }

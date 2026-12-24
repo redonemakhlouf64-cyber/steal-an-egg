@@ -219,7 +219,7 @@ describe('claim popup journey', () => {
     expect(within(locker).getByText('Verification not configured')).toBeInTheDocument();
     expect(
       within(locker).getByText(
-        'Official AdnMedia integration documentation and field definitions are still required. No offers are loaded and nothing has been verified, unlocked or delivered.',
+        'The AdnMedia Content Locker is not connected yet. No offers are loaded, and nothing has been verified, unlocked or delivered.',
       ),
     ).toBeInTheDocument();
     expect(within(locker).getByRole('status')).toHaveTextContent('AdnMedia not connected');
@@ -387,7 +387,7 @@ describe('ContentLockerIntegration / AdnMedia isolate and configuration', () => 
     expect(within(region).getByText('Verification not configured')).toBeInTheDocument();
     expect(within(region).getByRole('status')).toHaveTextContent('AdnMedia not connected');
     expect(within(region).getByText(/Your username stays in this popup only/)).toBeInTheDocument();
-    expect(within(region).getByText(/Official AdnMedia content-locker documentation/)).toBeInTheDocument();
+    expect(within(region).getByText(/The AdnMedia Content Locker is not connected yet/)).toBeInTheDocument();
     expect(region.querySelector('script, iframe, form, button, a, img')).toBeNull();
     expect(region.querySelector('[data-component="AdnMediaLocker"]')).toBeInTheDocument();
     expect(region.querySelector('[data-component="AdnMediaSelectedOffer"]')).toBeNull();

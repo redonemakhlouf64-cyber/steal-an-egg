@@ -78,17 +78,6 @@ export function AdnMediaLocker({
           </p>
           <p className="locker-integration__note">{config.copy.note}</p>
         </div>
-        <div className="adn-locker__missing">
-          <p className="adn-locker__missing-label">
-            <Icon name="info" size={13} />
-            {config.copy.missingLabel}
-          </p>
-          <ul>
-            {config.copy.missingItems.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
       </div>
     );
   }

@@ -91,8 +91,6 @@ export interface AdnMediaCopy {
   message: string;
   statusLabel: string;
   note: string;
-  missingLabel: string;
-  missingItems: string[];
   offerListLabel: string;
   selectedLabel: string;
   selectLabel: string;
@@ -143,16 +141,9 @@ export const adnMediaConfig: AdnMediaConfig = {
     eyebrow: 'AdnMedia Content Locker',
     title: 'Verification not configured',
     message:
-      'Official AdnMedia integration documentation and field definitions are still required. No offers are loaded and nothing has been verified, unlocked or delivered.',
+      'The AdnMedia Content Locker is not connected yet. No offers are loaded, and nothing has been verified, unlocked or delivered.',
     statusLabel: 'AdnMedia not connected',
     note: 'Your username stays in this popup only. No password, PIN or verification code is collected.',
-    missingLabel: 'Required before going live',
-    missingItems: [
-      'Official AdnMedia content-locker documentation and embed/integration method',
-      'Verified meaning and allowed exposure of each supplied identifier',
-      'Authorized offer source, offer field mapping and official action/tracking links',
-      'Authoritative completion callback / server-side postback details and signature validation',
-    ],
     offerListLabel: 'Available offers',
     selectedLabel: 'Selected offer',
     selectLabel: 'Select offer',
