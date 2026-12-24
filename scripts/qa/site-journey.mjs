@@ -67,6 +67,20 @@ async function waitForLockerSettled(dialog) {
   );
 }
 
+async function summaryFitsDialog(dialog) {
+  return dialog.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const chips = [...el.querySelectorAll('.claim-locker-summary > *')].map((chip) => {
+      const rect = chip.getBoundingClientRect();
+      return {
+        text: (chip.textContent ?? '').trim().slice(0, 60),
+        within: rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1,
+      };
+    });
+    return { ok: chips.length > 0 && chips.every((chip) => chip.within), chips };
+  });
+}
+
 async function runViewport(browser, siteUrl, viewport) {
   const label = viewport.name;
   const { checks, check } = createRecorder();
@@ -141,6 +155,16 @@ async function runViewport(browser, siteUrl, viewport) {
   check(`[${label}] no visitor-facing link to reference domain`, referenceLinks === 0, `count=${referenceLinks}`);
   const heroVisualVisible = await page.locator('.hero__poster').isVisible();
   check(`[${label}] hero artwork frame visible`, heroVisualVisible);
+  const heroRailOverlap = await page.evaluate(() => {
+    const rail = document.querySelector('.hero__rail');
+    const lede = document.querySelector('.hero__lede');
+    if (!rail || !lede) return 'missing rail or lede';
+    const r = rail.getBoundingClientRect();
+    const l = lede.getBoundingClientRect();
+    const overlaps = r.width > 0 && r.height > 0 && r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top;
+    return overlaps ? `rail=${JSON.stringify(r)} lede=${JSON.stringify(l)}` : '';
+  });
+  check(`[${label}] hero rail does not overlap hero copy`, heroRailOverlap === '', heroRailOverlap);
   const landingOverflow = await noHorizontalOverflow(page, label);
   check(`[${label}] landing has no horizontal overflow`, landingOverflow.ok, JSON.stringify(landingOverflow));
   await shot('01-landing');
@@ -225,6 +249,8 @@ async function runViewport(browser, siteUrl, viewport) {
   check(`[${label}] showcase does not claim delivery`, !/delivered|added to your account|sent to roblox/i.test(showcaseText), showcaseText);
   const lockerSummary = lower(await dialog.locator('.claim-locker-summary').innerText());
   check(`[${label}] locker stage keeps username, user ID and selected item`, lockerSummary.includes('roblox') && lockerSummary.includes('id 1') && lockerSummary.includes('aurora gragon'), lockerSummary);
+  const lockerSummaryFit = await summaryFitsDialog(dialog);
+  check(`[${label}] locker summary chips stay inside the modal`, lockerSummaryFit.ok, JSON.stringify(lockerSummaryFit));
   const region = dialog.locator('[data-component="ContentLockerIntegration"]');
   check(`[${label}] AdBlueMedia integration region rendered inside locker modal`, (await region.count()) === 1);
   check(`[${label}] AdBlueMedia provider identified`, (await region.getAttribute('data-provider')) === 'adbluemedia');
@@ -377,6 +403,8 @@ async function runViewport(browser, siteUrl, viewport) {
   await waitForLockerSettled(dialog);
   const serverText = lower(await dialog.innerText());
   check(`[${label}] server locker stage shows Joining + server`, /joining:? private server #1/.test(serverText));
+  const serverSummaryFit = await summaryFitsDialog(dialog);
+  check(`[${label}] server locker summary chips stay inside the modal`, serverSummaryFit.ok, JSON.stringify(serverSummaryFit));
   check(`[${label}] server locker hosts AdBlueMedia region with real offers`, (await dialog.locator('[data-component="ContentLockerIntegration"]').getAttribute('data-state')) === 'ready' && (await dialog.locator('[data-component="AdBlueMediaOfferCard"]').count()) > 0);
   await shot('09-server-locker');
   await dialog.getByRole('button', { name: 'Change username' }).click();

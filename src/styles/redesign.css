@@ -89,17 +89,26 @@ body {
   display: none;
 }
 .hero__rail {
+  position: static;
+  inset: auto;
   grid-column: 1 / -1;
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.35rem 1.4rem;
   justify-content: space-between;
-  padding-bottom: 0.7rem;
+  width: auto;
+  padding: 0 0 0.7rem;
+  border-right: 0;
   border-bottom: 1px solid var(--border);
+  color: var(--muted);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.14em;
-  color: var(--muted);
+  line-height: 1.4;
+  writing-mode: horizontal-tb;
+  transform: none;
 }
 .hero__content {
   align-items: flex-start;
@@ -472,16 +481,8 @@ body {
   letter-spacing: 0.01em;
 }
 .locker-heading .claim-locker-summary {
+  justify-content: center;
   margin-top: 0;
-}
-@media (min-width: 560px) {
-  .locker-heading {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-  }
-  .locker-heading .claim-locker-summary {
-    min-width: 190px;
-  }
 }
 
 /* ------------------------------------------------------- Locker steps */
