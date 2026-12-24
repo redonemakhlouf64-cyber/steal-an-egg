@@ -1,25 +1,29 @@
-export { ContentLockerIntegration, type ContentLockerContext, type ContentLockerIntegrationProps } from './ContentLockerIntegration';
 export {
-  AdnMediaLocker,
-  type AdnMediaLockerContext,
-  type AdnMediaLockerProps,
-} from './AdnMediaLocker';
-export { AdnMediaOfferList, type AdnMediaOfferListProps } from './AdnMediaOfferList';
-export { AdnMediaOfferCard, type AdnMediaOfferCardProps } from './AdnMediaOfferCard';
-export { AdnMediaVerification, type AdnMediaVerificationProps } from './AdnMediaVerification';
+  ContentLockerIntegration,
+  type ContentLockerContext,
+  type ContentLockerIntegrationProps,
+} from './ContentLockerIntegration';
 export {
-  adnMediaConfig,
-  getAdnMediaIntegrationState,
+  AdBlueMediaLocker,
+  type AdBlueMediaLockerContext,
+  type AdBlueMediaLockerProps,
+} from './AdBlueMediaLocker';
+export { AdBlueMediaOfferList, type AdBlueMediaOfferListProps } from './AdBlueMediaOfferList';
+export { AdBlueMediaOfferCard, type AdBlueMediaOfferCardProps } from './AdBlueMediaOfferCard';
+export { AdBlueMediaVerification, type AdBlueMediaVerificationProps } from './AdBlueMediaVerification';
+export {
+  adBlueMediaConfig,
+  getAdBlueMediaIntegrationState,
   safeHttpUrl,
-  type AdnMediaConfig,
-  type AdnMediaCopy,
-  type AdnMediaIdentifierRef,
-  type AdnMediaIntegrationState,
-  type AdnMediaLayoutConfig,
-  type AdnMediaOffer,
-  type AdnMediaOfficialDocumentation,
-  type AdnMediaVerificationState,
-} from './AdnMediaConfig';
+  type AdBlueMediaConfig,
+  type AdBlueMediaCopy,
+  type AdBlueMediaIdentifierRef,
+  type AdBlueMediaIntegrationState,
+  type AdBlueMediaLayoutConfig,
+  type AdBlueMediaOffer,
+  type AdBlueMediaOfficialDocumentation,
+  type AdBlueMediaVerificationState,
+} from './AdBlueMediaConfig';
 export {
   claimPopupConfig,
   isUsernameValid,

@@ -9,9 +9,11 @@ published at `https://lionrblx.blogspot.com/?m=1` ("Steal An Egg - Exclusive Eve
 - **Reference:** https://lionrblx.blogspot.com/?m=1
 
 > Fan-made catalog recreation. Not affiliated with Roblox Corporation or the game's developers. Game names,
-> artwork and trademarks belong to their respective owners. Reward delivery is **not** available in this build:
-> the AdnMedia Content Locker stage is fully implemented but fails closed until official AdnMedia integration
-> details are provided (see [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md)).
+> artwork and trademarks belong to their respective owners. The reward flow uses real public Roblox profile
+> lookups and real AdBlueMedia offers through same-origin Netlify Functions. Completion verification is
+> **fail-closed** until an authorized `check2.php` lead response confirms the correlation fields — nothing is
+> marked complete or delivered on a click alone (see
+> [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md)).
 
 ## What was built
 
@@ -34,24 +36,32 @@ navigable catalog site while keeping the reference's identity, content, order an
 - **Private servers** — real Copy ID action (clipboard + live feedback) and a **Join** button that opens the
   same accessible claim popup.
 - **Claim popup flow** — one centered, mobile-first modal owned by `ClaimDialogProvider`:
-  **CLAIM → username (validated) → confirmation showing the selected item artwork + username → VERIFY →
-  AdnMedia Content Locker stage**. The landing stays mounted and visible behind the overlay; X / Escape /
-  backdrop close it and restore focus. No redirects.
-- **AdnMedia Content Locker (fail-closed)** — modular `AdnMediaLocker`, `AdnMediaOfferList`,
-  `AdnMediaOfferCard`, `AdnMediaVerification`, `AdnMediaConfig` (+ `ContentLockerIntegration` boundary). The
-  default build loads no third-party scripts, makes no network calls, renders no fake offers and shows an
-  explicit "Verification not configured / AdnMedia not connected" panel. When an authorized adapter supplies
-  real offers and verification state, it renders up to four offers, the selected offer at the top, safe
-  official action links, and authoritative pending/success/failed status. See
+  **CLAIM → Roblox username (validated) → real public Roblox lookup + profile confirmation (avatar, username,
+  display name, User ID) → VERIFY → AdBlueMedia Content Locker**. The landing stays mounted and visible behind
+  the overlay; X / Escape / backdrop close it and restore focus. No redirects.
+- **Real Roblox profile lookup** — `GET /api/roblox/profile` Netlify Function proxies the official Roblox
+  username, user and avatar-headshot endpoints (no CORS in Roblox responses), caches for 5 minutes, coalesces
+  in-flight requests and handles not-found, invalid, rate-limited, unavailable and missing-avatar cases safely.
+  No password, `.ROBLOSECURITY` cookie or private account data is ever requested.
+- **AdBlueMedia Content Locker** — `ContentLockerIntegration` calls same-origin `POST /api/adbluemedia/offers`
+  (server-only Publisher User ID + Offers API key) and displays up to four **real** offers from the
+  `dtvpp42hfuyb2.cloudfront.net` feed using provider `anchor`, `conversion` and `url`, plus an honest
+  loading/empty/error state and safe selected-offer panel. Opening an offer link starts 15-second
+  `POST /api/adbluemedia/verify` polling; completion is shown only when the server correlates a real
+  `check2.php` lead with the signed visitor session, selected reward/server and selected offer. That field
+  mapping is not confirmed yet, so verification intentionally returns `verification_unavailable` and the UI
+  reports that completion confirmation is not enabled — no fake unlock or timer. See
   [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md).
 - **Design improvements** — desktop layout up to 1200px (reference was a 480px column), 2/3/4-column grid,
   sticky header with mobile drawer, self-hosted Outfit variable font, inline SVG icon set, focus-visible styles,
   skip link, reduced-motion support, loading skeletons and image-error fallbacks.
 - **SEO** — per-route titles/descriptions, canonicals, Open Graph/Twitter cards, JSON-LD (`WebSite`,
   `CollectionPage`, `WebPage`, `ItemList`, `BreadcrumbList`), `sitemap.xml`, `robots.txt`, `404.html`.
-- **Performance** — fully static HTML/CSS/JS (no server runtime), ~305 KB JS + ~34 KB CSS (uncompressed),
-  responsive 320w/640w WebP renditions, lazy loading below the fold, font preload.
-- **Security** — strict CSP and security headers in `netlify.toml`; no third-party scripts or remote fonts.
+- **Performance** — prerendered static HTML/CSS/JS plus three small Netlify Functions (Roblox proxy and two
+  AdBlueMedia endpoints), ~344 KB JS + ~57 KB CSS (uncompressed), responsive 320w/640w WebP renditions, lazy
+  loading below the fold, font preload.
+- **Security** — strict CSP and security headers in `netlify.toml`; no third-party scripts, remote fonts or
+  direct provider endpoints in the browser; secrets only in server-side Netlify environment variables.
 - **Accessibility** — semantic landmarks, one `h1` per page, keyboard-accessible menus/dialogs, ARIA live
   status regions, labelled search and icon buttons, visible focus rings, WCAG-conscious contrast.
 
@@ -79,7 +89,7 @@ navigable catalog site while keeping the reference's identity, content, order an
 | Items | Card + dead claim button | Card linking to a real detail page with artwork, metadata, related items; `Claim` opens the staged popup |
 | Servers | Join (fake flow) | Copy ID + Join opens the staged claim popup |
 | SEO | Title only | Per-route meta, canonical, OG/Twitter, JSON-LD, sitemap, robots |
-| Delivery / locker | Third-party CPABuild/AdBlueMedia script + fake verification/delivery + fake live-claim toast (newer reference `stealaneggs.site/STEAL/`: own `api.php` proxy, max 2 offers, fake progress, 120s client-side "unlock", CloudFront lead polling) | Isolated AdnMedia Content Locker boundary with the equivalent CLAIM → username → confirmation → VERIFY → locker flow, fail-closed until official AdnMedia docs/credentials are configured; no fake progress or completion |
+| Delivery / locker | Third-party CPABuild/AdBlueMedia script + fake verification/delivery + fake live-claim toast (newer reference `stealaneggs.site/STEAL/`: own `api.php` proxy, max 2 offers, fake progress, 120s client-side "unlock", CloudFront lead polling) | Real Roblox public profile lookup + same-origin AdBlueMedia offers (max 4 displayed from real feed), selection and safe links; no fake progress/unlock; completion fail-closed until real `check2.php` lead correlation fields are confirmed |
 | Fonts | Google Fonts CDN | Self-hosted Outfit variable woff2 |
 | Images | Remote hotlinks (i.ibb.co / wikia) | Local WebP renditions (320w/640w) |
 
@@ -102,7 +112,7 @@ npm install
 npm run dev        # local dev server at http://localhost:5173
 npm run build      # client build + SSR build + prerender (29 routes, 404, sitemap, robots)
 npm run preview    # preview the production build
-npm test           # Vitest + Testing Library (40 tests)
+npm test           # Vitest + Testing Library (59 tests)
 npm run typecheck  # tsc --noEmit
 npm run verify:dist
 ```
@@ -135,13 +145,14 @@ src/
     rewards/                   RewardCard, RewardGrid, CategoryStrip
     servers/                   ServerCard
     item/                      ClaimPanel
-    locker/                    AdnMediaConfig, AdnMediaLocker, AdnMediaOfferList, AdnMediaOfferCard,
-                               AdnMediaVerification, ContentLockerIntegration, claimPopupConfig
+    locker/                    AdBlueMediaConfig, AdBlueMediaLocker, AdBlueMediaOfferList, AdBlueMediaOfferCard,
+                               AdBlueMediaVerification, ContentLockerIntegration, claimPopupConfig
   data/                        catalog.json (authoritative 23-item dataset), catalog.ts, site.ts
-  lib/                         rewards.ts (search/filter/paginate), seo.ts, useSeo.ts, a11y.ts
+  lib/                         rewards.ts (search/filter/paginate), seo.ts, useSeo.ts, a11y.ts, roblox.ts,
+                               adBlueMedia.ts
   pages/                       HomePage, RewardsPage, CategoryPage, ItemPage, ServersPage, NotFoundPage
   styles/                      tokens, base, layout, components, pages
-  test/                        setup + catalog/seo tests + app interaction tests
+  test/                        setup + catalog/seo + app + locker + server function tests
   scripts/
     build-images.mjs           sharp pipeline (WebP 320/640, icons)
     prerender.mjs              static route rendering, 404, sitemap, robots
@@ -149,8 +160,10 @@ src/
     clean.mjs                  removes dist/ and .ssr/
 public/assets/                 Optimized webp images, logos, icons, Outfit font, manifest
 reference/assets/originals/    24 unmodified original images downloaded from the reference
+netlify/functions/             roblox-profile, adbluemedia-offers, adbluemedia-verify (.mts handlers)
+netlify/lib/                   adbluemedia.ts server integration core (feed, signing, verification core)
 docs/                          Research, asset inventory, locker guide, testing, deployment
-netlify.toml                   Build, CSP/security headers, cache policy
+netlify.toml                   Build, functions directory, CSP/security headers, cache policy
 ```
 
 ## SEO
@@ -176,6 +189,6 @@ netlify.toml                   Build, CSP/security headers, cache policy
 - [docs/REFERENCE_RESEARCH.md](docs/REFERENCE_RESEARCH.md) — reference analysis, preserved content, omitted fake flows
 - [docs/CPA_LANDING_RESEARCH.md](docs/CPA_LANDING_RESEARCH.md) — newer reference (`stealaneggs.site/STEAL/`) locker study and provider identification
 - [docs/ASSET_INVENTORY.md](docs/ASSET_INVENTORY.md) — every image, source URL and rendition
-- [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md) — AdnMedia integration architecture, identifier status, exact missing inputs, security
+- [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md) — Roblox lookup + AdBlueMedia integration architecture, verification fail-closed status, required lead sample, security
 - [docs/TESTING.md](docs/TESTING.md) — automated and live verification results
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Netlify/GitHub deployment notes and environment

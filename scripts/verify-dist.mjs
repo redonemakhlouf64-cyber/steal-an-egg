@@ -105,9 +105,12 @@ for (const asset of requiredAssets) check(await exists(path.join(distDir, asset)
 // 4. Isolation: no third-party locker, no remote fonts, no remote images in built HTML.
 const forbidden = [
   'cloudfront.net',
+  'check2.php',
+  'feed.php',
+  'api_key',
   'lf9beca',
   'fptWf',
-  'adbluemedia',
+  'adbluemedia.cloudfront',
   'fonts.googleapis.com',
   'fonts.gstatic.com',
   'i.ibb.co',
@@ -153,7 +156,10 @@ for (const entry of entries) {
 }
 check(jsBytes > 0 && cssBytes > 0, 'JS and CSS bundles emitted');
 check(bundleText.includes('ContentLockerIntegration'), 'built bundle contains the isolated ContentLockerIntegration');
-check(!/cloudfront\.net|adbluemedia|lf9beca/i.test(bundleText), 'no third-party locker references in JS/CSS bundles');
+check(!/cloudfront\.net|check2\.php|feed\.php|lf9beca|fptWf/i.test(bundleText), 'no direct third-party locker endpoints in JS/CSS bundles');
+check(!/https?:\/\/[^"'\s]*adbluemedia/i.test(bundleText), 'no external adbluemedia URLs in JS/CSS bundles');
+check(!/ADBLUEMEDIA_API_KEY\s*[:=]\s*["'][^"']+["']/i.test(bundleText), 'no literal AdBlueMedia API key in JS/CSS bundles');
+check(bundleText.includes('/api/adbluemedia/offers') && bundleText.includes('/api/adbluemedia/verify'), 'bundle uses same-origin AdBlueMedia functions');
 for (const deceptive of ['ROBLOX VERIFICATION', 'TRANSFER HELD', 'VERIFY & CLAIM ITEM', 'Action Required!']) {
   check(!bundleText.includes(deceptive), `no deceptive reference copy "${deceptive}" in built bundles`);
 }

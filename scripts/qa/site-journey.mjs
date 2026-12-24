@@ -2,13 +2,14 @@
  * Browser journey QA for the deployed site (GitHub Actions + Playwright Chromium).
  *
  * Runs the real visitor flow on mobile (390x844) and desktop (1366x900):
- *   landing -> CLAIM -> username popup (validation) -> confirmation showing the
- *   selected item + username -> VERIFY -> AdnMedia Content Locker stage ->
- *   close/Escape/backdrop -> reward card, item page and private-server entry points.
+ *   landing -> CLAIM -> username popup (validation) -> real Roblox public
+ *   profile lookup/review -> VERIFY -> AdBlueMedia Content Locker with real
+ *   same-origin offers -> select an offer (without opening external links) ->
+ *   close/Escape/backdrop -> reward card, item page and private-server entries.
  *
- * It also records every network host contacted and asserts that no third-party
- * scripts/offers are fabricated. Results and screenshots are written under
- * qa-artifacts/site-journey/.
+ * Only public test accounts are looked up. No offer link is clicked in QA so no
+ * conversion/lead is created and no third-party host is contacted. Results and
+ * screenshots are written under qa-artifacts/site-journey/.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -40,6 +41,32 @@ async function noHorizontalOverflow(page, viewportName) {
   })).then(({ scrollWidth, innerWidth }) => ({ ok: scrollWidth <= innerWidth + 1, scrollWidth, innerWidth, viewportName }));
 }
 
+async function imageLoaded(locator) {
+  return locator
+    .evaluate(async (img) => {
+      try {
+        await img.decode();
+      } catch {
+        /* fall through to naturalWidth */
+      }
+      return img.complete && img.naturalWidth > 0;
+    })
+    .catch(() => false);
+}
+
+async function waitForLockerSettled(dialog) {
+  await dialog.locator('[data-component="ContentLockerIntegration"]').waitFor({ state: 'attached', timeout: 10000 });
+  await dialog.page().waitForFunction(
+    () => {
+      const region = document.querySelector('.claim-dialog [data-component="ContentLockerIntegration"]');
+      const state = region?.getAttribute('data-state');
+      return state && state !== 'loading';
+    },
+    null,
+    { timeout: 30000 },
+  );
+}
+
 async function runViewport(browser, siteUrl, viewport) {
   const label = viewport.name;
   const { checks, check } = createRecorder();
@@ -48,6 +75,7 @@ async function runViewport(browser, siteUrl, viewport) {
   const pageErrors = [];
   const requestHosts = new Set();
   const requestedScripts = [];
+  const verifyRequests = [];
 
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
@@ -56,6 +84,17 @@ async function runViewport(browser, siteUrl, viewport) {
     deviceScaleFactor: viewport.deviceScaleFactor,
   });
   const page = await context.newPage();
+
+  // Delay only the first lookup briefly so the real loading stage can be observed.
+  let delayNextLookup = true;
+  await page.route('**/api/roblox/profile*', async (route) => {
+    if (delayNextLookup) {
+      delayNextLookup = false;
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    }
+    await route.continue();
+  });
+
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
     const source = msg.location()?.url || '';
@@ -81,6 +120,7 @@ async function runViewport(browser, siteUrl, viewport) {
       const url = new URL(request.url());
       if (url.protocol.startsWith('http')) requestHosts.add(url.host);
       if (request.resourceType() === 'script') requestedScripts.push(request.url());
+      if (url.pathname === '/api/adbluemedia/verify') verifyRequests.push(request.url());
     } catch {
       /* ignore non-URL requests */
     }
@@ -131,57 +171,77 @@ async function runViewport(browser, siteUrl, viewport) {
   check(`[${label}] invalid character error shown`, (await alert.innerText()).includes('letters, numbers and underscores'), await alert.innerText());
   check(`[${label}] invalid submit does not reach confirmation`, (await dialog.getAttribute('data-stage')) === 'username');
 
-  // valid username → confirmation stage showing item + username
-  const username = 'QA_Tester_01';
-  await input.fill(username);
+  // valid public test account → real lookup loading → Roblox profile review
+  await input.fill('Roblox');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'lookup', null, { timeout: 3000 }).catch(() => undefined);
+  check(`[${label}] lookup loading stage shown`, (await dialog.getAttribute('data-stage')) === 'lookup');
+  const lookup = dialog.getByTestId('claim-lookup');
+  check(`[${label}] lookup shows spinner while waiting for Roblox`, (await lookup.locator('.roblox-spinner').count()) === 1);
+  await shot('04-lookup-loading');
+
   const review = dialog.getByTestId('claim-review');
-  await review.waitFor({ state: 'visible', timeout: 5000 });
-  check(`[${label}] confirmation stage shown`, (await dialog.getAttribute('data-stage')) === 'review');
+  await review.waitFor({ state: 'visible', timeout: 20000 });
+  check(`[${label}] confirmation stage shown after lookup`, (await dialog.getAttribute('data-stage')) === 'review');
   const reviewText = lower(await review.innerText());
   check(`[${label}] confirmation shows selected item`, reviewText.includes('aurora gragon') && reviewText.includes('selected item'));
-  check(`[${label}] confirmation shows username`, reviewText.includes(lower(username)) && reviewText.includes('roblox username'));
-  const reviewImage = review.locator('img');
-  check(`[${label}] confirmation shows reward artwork`, (await reviewImage.count()) === 1 && (await reviewImage.getAttribute('src')) === '/assets/images/aurora-gragon-320.webp');
-  const artworkLoaded = await reviewImage
-    .evaluate(async (img) => {
-      try {
-        await img.decode();
-      } catch {
-        /* fall through to the naturalWidth check */
-      }
-      return img.complete && img.naturalWidth > 0;
-    })
-    .catch(() => false);
-  check(`[${label}] reward artwork loaded`, artworkLoaded);
+  check(`[${label}] confirmation shows Roblox brand + account found`, reviewText.includes('roblox') && reviewText.includes('account found'));
+  check(`[${label}] confirmation shows actual username + display name`, reviewText.includes('roblox username') && reviewText.includes('display name'));
+  check(`[${label}] confirmation shows Roblox User ID 1`, reviewText.includes('roblox user id') && (await review.getByTestId('roblox-profile').innerText()).includes('1'));
+  const profileAvatar = review.getByTestId('roblox-profile').locator('.roblox-profile__avatar-img');
+  const avatarSrc = (await profileAvatar.count()) === 1 ? await profileAvatar.getAttribute('src') : '';
+  check(`[${label}] real Roblox avatar URL from rbxcdn shown`, /^https:\/\/[^/]+\.rbxcdn\.com\//.test(avatarSrc ?? ''), avatarSrc ?? 'missing');
+  check(`[${label}] Roblox avatar image loaded`, await imageLoaded(profileAvatar));
+  const selectedItem = review.getByTestId('claim-selected-item');
+  check(`[${label}] confirmation shows reward artwork`, (await selectedItem.locator('img').getAttribute('src')) === '/assets/images/aurora-gragon-320.webp');
+  check(`[${label}] reward artwork loaded`, await imageLoaded(selectedItem.locator('img')));
   check(`[${label}] locker not rendered before VERIFY`, (await dialog.locator('[data-component="ContentLockerIntegration"]').count()) === 0);
-  await shot('04-confirmation');
+  await shot('05-confirmation');
 
-  // ── 3. VERIFY → AdnMedia Content Locker stage over the landing ──────────
+  // ── 3. VERIFY → AdBlueMedia Content Locker stage over the landing ────────
   await review.getByRole('button', { name: 'Verify', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
   const lockerHeading = await dialog.locator('#claim-dialog-title').innerText();
   check(`[${label}] locker stage heading keeps selected item`, lower(lockerHeading).includes('claiming: aurora gragon'), lockerHeading);
-  const lockerText = lower(await dialog.innerText());
-  check(`[${label}] locker stage keeps username`, lockerText.includes(lower(username)));
+  const lockerSummary = lower(await dialog.locator('.claim-locker-summary').innerText());
+  check(`[${label}] locker stage keeps username, user ID and selected item`, lockerSummary.includes('roblox') && lockerSummary.includes('id 1') && lockerSummary.includes('aurora gragon'), lockerSummary);
   const region = dialog.locator('[data-component="ContentLockerIntegration"]');
-  check(`[${label}] AdnMedia integration region rendered inside locker modal`, (await region.count()) === 1);
-  const regionState = await region.getAttribute('data-state');
-  check(`[${label}] AdnMedia rendered state reported`, Boolean(regionState), regionState);
-  check(`[${label}] AdnMedia locker component mounted`, (await region.locator('[data-component="AdnMediaLocker"]').count()) === 1);
+  check(`[${label}] AdBlueMedia integration region rendered inside locker modal`, (await region.count()) === 1);
+  check(`[${label}] AdBlueMedia provider identified`, (await region.getAttribute('data-provider')) === 'adbluemedia');
   check(`[${label}] landing remains visible behind locker modal`, await page.locator('main#main-content').isVisible());
   check(`[${label}] h1 still mounted while locker open`, (await page.locator('h1').count()) === 1);
 
-  if (regionState === 'documentation_required') {
-    const pendingCopy = lower(await region.innerText());
-    check(`[${label}] unconfigured locker shows honest pending copy`, pendingCopy.includes('verification not configured') && pendingCopy.includes('adnmedia not connected'));
-    check(`[${label}] no offers or links are fabricated in pending locker`, (await region.locator('a[href], button, form, iframe, script, [data-component="AdnMediaOfferCard"]').count()) === 0);
-    check(`[${label}] no completion/success claim shown`, !/Verified successfully|Item added|delivered!|completed successfully/i.test(await dialog.innerText()));
-  } else {
-    // A future authorized adapter is connected: verify the real offer UI contract.
-    const offers = await region.locator('[data-component="AdnMediaOfferCard"]').count();
-    check(`[${label}] provider offers rendered when adapter is ready`, offers > 0, `offers=${offers}`);
-    if (offers > 4) check(`[${label}] no more than four offers are displayed`, offers <= 4, `offers=${offers}`);
+  await waitForLockerSettled(dialog);
+  const regionState = await region.getAttribute('data-state');
+  check(`[${label}] AdBlueMedia locker loaded real offers state`, regionState === 'ready', `state=${regionState} text=${lower(await region.innerText()).slice(0, 180)}`);
+  check(`[${label}] AdBlueMedia locker component mounted`, (await region.locator('[data-component="AdBlueMediaLocker"]').count()) === 1);
+
+  if (regionState === 'ready') {
+    const offerCards = region.locator('[data-component="AdBlueMediaOfferCard"]');
+    const offerCount = await offerCards.count();
+    check(`[${label}] real provider offers shown (1–4)`, offerCount > 0 && offerCount <= 4, `count=${offerCount}`);
+    if (offerCount > 0) {
+      const firstCard = offerCards.first();
+      const title = (await firstCard.locator('.adn-offer__title').innerText()).trim();
+      const description = (await firstCard.locator('.adn-offer__description').innerText().catch(() => '')).trim();
+      check(`[${label}] offer data comes from provider (title present)`, title.length > 0, title);
+      check(`[${label}] offer shows provider conversion text`, description.length > 0, description);
+      await shot('06-locker-offers');
+
+      await firstCard.getByRole('button', { name: /^Select offer:/ }).click();
+      check(`[${label}] selecting an offer highlights it`, (await firstCard.getAttribute('data-selected')) === 'true' && (await firstCard.getAttribute('class'))?.includes('is-selected') === true);
+      const selectedPanel = region.locator('[data-component="AdBlueMediaSelectedOffer"]');
+      await selectedPanel.waitFor({ state: 'visible', timeout: 5000 });
+      check(`[${label}] selected offer panel shows provider title`, lower(await selectedPanel.innerText()).includes(lower(title)));
+      const openLink = region.getByRole('link', { name: /^Open offer:/ });
+      const href = (await openLink.getAttribute('href')) ?? '';
+      check(`[${label}] selected offer exposes a real http(s) provider link`, /^https?:\/\//.test(href), href);
+      check(`[${label}] provider link opens safely in a new tab`, (await openLink.getAttribute('target')) === '_blank' && ((await openLink.getAttribute('rel')) ?? '').includes('noopener'));
+      const status = region.locator('[data-component="AdBlueMediaVerification"]');
+      check(`[${label}] selecting/opening alone never marks completion`, (await status.getAttribute('data-state')) === 'idle' && (await region.locator('[data-completed="true"]').count()) === 0);
+      check(`[${label}] no verification poll starts until an offer is actually opened`, verifyRequests.length === 0, `verifyRequests=${verifyRequests.length}`);
+      check(`[${label}] no fake success copy shown`, !/verified successfully|item added|delivered!|completed successfully/i.test(await dialog.innerText()));
+    }
   }
 
   const dialogBox = await dialog.boundingBox();
@@ -196,13 +256,15 @@ async function runViewport(browser, siteUrl, viewport) {
   check(`[${label}] no horizontal overflow with locker open`, lockerOverflow.ok, JSON.stringify(lockerOverflow));
   const dialogOverflow = await dialog.evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
   check(`[${label}] locker modal height stays within max-height`, dialogOverflow.clientHeight <= viewport.height, JSON.stringify(dialogOverflow));
-  await shot('05-locker');
-  await dialog.screenshot({ path: path.join(OUT, `${label}-05-locker-dialog.png`) });
+  await shot('07-locker-selected');
+  await dialog.screenshot({ path: path.join(OUT, `${label}-07-locker-dialog.png`) });
 
-  // Third-party isolation: only the deployed origin may be contacted.
+  // Third-party isolation: only our origin and the official Roblox image CDN
+  // (avatar images allowed by CSP img-src) may be contacted. No offer link is opened.
   const siteHost = new URL(siteUrl).host;
-  const foreignHosts = [...requestHosts].filter((host) => host !== siteHost);
-  check(`[${label}] no third-party hosts contacted`, foreignHosts.length === 0, foreignHosts.join(', '));
+  const allowedImageHost = (host) => host === 'rbxcdn.com' || host.endsWith('.rbxcdn.com');
+  const foreignHosts = [...requestHosts].filter((host) => host !== siteHost && !allowedImageHost(host));
+  check(`[${label}] no third-party hosts contacted except Roblox avatar CDN`, foreignHosts.length === 0, `hosts=${[...requestHosts].join(', ')}`);
   const foreignScripts = requestedScripts.filter((src) => {
     try {
       return new URL(src).host !== siteHost;
@@ -212,8 +274,8 @@ async function runViewport(browser, siteUrl, viewport) {
   });
   check(`[${label}] no third-party scripts loaded`, foreignScripts.length === 0, foreignScripts.join(', '));
   check(
-    `[${label}] no adbluemedia/cloudfront/CPABuild scripts`,
-    !requestedScripts.some((src) => /cloudfront|adbluemedia|lf9beca|cpabuild|offerclk/i.test(src)),
+    `[${label}] no direct adbluemedia/cloudfront/CPABuild scripts`,
+    !requestedScripts.some((src) => /cloudfront|adbluemedia|lf9beca|cpabuild|offerclk/i.test(new URL(src).pathname)),
     requestedScripts.join(', '),
   );
 
@@ -229,44 +291,49 @@ async function runViewport(browser, siteUrl, viewport) {
   check(`[${label}] reopen starts at username stage with empty input`, (await dialog.getAttribute('data-stage')) === 'username' && (await page.locator('#claim-username').inputValue()) === '');
 
   // Escape from review stage
-  await page.locator('#claim-username').fill(username);
+  await page.locator('#claim-username').fill('Roblox');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
-  await review.waitFor({ state: 'visible' });
+  await review.waitFor({ state: 'visible', timeout: 20000 });
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
   check(`[${label}] Escape closes confirmation popup`, true);
 
-  // ── 5. Reward card entry point (selected item differs) ──────────────────
+  // ── 5. Reward card entry point (selected item differs, public account #2) ─
   await page.getByRole('button', { name: 'Claim TITAN ZERO', exact: true }).first().click();
   await dialog.waitFor({ state: 'visible' });
   check(`[${label}] reward card opens popup with its own item`, lower(await dialog.locator('#claim-dialog-title').innerText()).includes('claim titan zero'));
-  await page.locator('#claim-username').fill('QA_Tester_02');
+  await page.locator('#claim-username').fill('builderman');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
-  await review.waitFor({ state: 'visible' });
-  check(`[${label}] confirmation inherits card item`, lower(await review.innerText()).includes('titan zero'));
-  check(`[${label}] confirmation artwork matches card item`, (await review.locator('img').getAttribute('src')) === '/assets/images/titan-zero-320.webp');
-  await shot('06-confirmation-card');
+  await review.waitFor({ state: 'visible', timeout: 20000 });
+  const cardReviewText = lower(await review.innerText());
+  check(`[${label}] card confirmation inherits card item`, cardReviewText.includes('titan zero'));
+  check(`[${label}] card confirmation shows builderman profile data`, cardReviewText.includes('builderman') && cardReviewText.includes('roblox user id') && cardReviewText.includes('156'), cardReviewText.slice(0, 220));
+  check(`[${label}] card confirmation artwork matches card item`, (await review.getByTestId('claim-selected-item').locator('img').getAttribute('src')) === '/assets/images/titan-zero-320.webp');
+  await shot('08-confirmation-card');
   await review.getByRole('button', { name: 'Verify', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
-  const cardLockerText = lower(await dialog.innerText());
-  check(`[${label}] card locker keeps card item and username`, cardLockerText.includes('titan zero') && cardLockerText.includes('qa_tester_02'));
+  await waitForLockerSettled(dialog);
+  const cardLockerRegion = dialog.locator('[data-component="ContentLockerIntegration"]');
+  const cardLockerText = lower(await dialog.locator('.claim-locker-summary').innerText());
+  check(`[${label}] card locker keeps card item and username`, cardLockerText.includes('titan zero') && cardLockerText.includes('builderman'));
+  check(`[${label}] card locker loads real offers`, (await cardLockerRegion.getAttribute('data-state')) === 'ready' && (await cardLockerRegion.locator('[data-component="AdBlueMediaOfferCard"]').count()) > 0);
   // Close via backdrop click in the empty margin left of the dialog.
   await page.mouse.click(3, Math.floor(viewport.height / 2));
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
   check(`[${label}] backdrop press closes locker`, true);
 
-  // ── 6. Item page entry point ────────────────────────────────────────────
+  // ── 6. Item page entry point (public account #3) ───────────────────────
   await page.goto(`${siteUrl}/item/aurora-gragon`, { waitUntil: 'networkidle' });
   check(`[${label}] item page loads artwork and claim button`, (await page.getByRole('heading', { level: 1, name: 'AURORA GRAGON' }).count()) === 1 && (await page.getByRole('button', { name: 'Claim AURORA GRAGON', exact: true }).isVisible()));
   const itemOverflow = await noHorizontalOverflow(page, label);
   check(`[${label}] item page has no horizontal overflow`, itemOverflow.ok, JSON.stringify(itemOverflow));
   await page.getByRole('button', { name: 'Claim AURORA GRAGON', exact: true }).click();
   await dialog.waitFor({ state: 'visible' });
-  await page.locator('#claim-username').fill('QA_Tester_03');
+  await page.locator('#claim-username').fill('Shedletsky');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
-  await review.waitFor({ state: 'visible' });
+  await review.waitFor({ state: 'visible', timeout: 20000 });
   const itemReview = lower(await review.innerText());
-  check(`[${label}] item page confirmation shows item + username`, itemReview.includes('aurora gragon') && itemReview.includes('qa_tester_03'));
+  check(`[${label}] item page confirmation shows item + Shedletsky profile`, itemReview.includes('aurora gragon') && itemReview.includes('shedletsky') && itemReview.includes('roblox user id') && itemReview.includes('261'), itemReview.slice(0, 220));
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
 
@@ -276,18 +343,20 @@ async function runViewport(browser, siteUrl, viewport) {
   const join = page.getByRole('button', { name: 'Join Private Server #1', exact: true });
   await join.click();
   await dialog.waitFor({ state: 'visible' });
-  await page.locator('#claim-username').fill('QA_Tester_04');
+  await page.locator('#claim-username').fill('Roblox');
   await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
-  await review.waitFor({ state: 'visible' });
+  await review.waitFor({ state: 'visible', timeout: 20000 });
   const serverReview = lower(await review.innerText());
-  check(`[${label}] server confirmation shows server + username`, serverReview.includes('private server #1') && serverReview.includes('server id: 2e9a-4f2b') && serverReview.includes('qa_tester_04'));
+  check(`[${label}] server confirmation shows server + real profile`, serverReview.includes('private server #1') && serverReview.includes('server id: 2e9a-4f2b') && serverReview.includes('roblox user id') && serverReview.includes('1'), serverReview.slice(0, 220));
   await review.getByRole('button', { name: 'Verify', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
-  check(`[${label}] server locker stage shows Joining + server`, lower(await dialog.innerText()).includes('joining: private server #1'));
-  check(`[${label}] server locker hosts AdnMedia region`, (await dialog.locator('[data-component="ContentLockerIntegration"]').count()) === 1);
-  await shot('07-server-locker');
+  await waitForLockerSettled(dialog);
+  const serverText = lower(await dialog.innerText());
+  check(`[${label}] server locker stage shows Joining + server`, serverText.includes('joining: private server #1'));
+  check(`[${label}] server locker hosts AdBlueMedia region with real offers`, (await dialog.locator('[data-component="ContentLockerIntegration"]').getAttribute('data-state')) === 'ready' && (await dialog.locator('[data-component="AdBlueMediaOfferCard"]').count()) > 0);
+  await shot('09-server-locker');
   await dialog.getByRole('button', { name: 'Change username' }).click();
-  check(`[${label}] Change username returns to input with value preserved`, (await dialog.getAttribute('data-stage')) === 'username' && (await page.locator('#claim-username').inputValue()) === 'QA_Tester_04');
+  check(`[${label}] Change username returns to input with value preserved`, (await dialog.getAttribute('data-stage')) === 'username' && (await page.locator('#claim-username').inputValue()) === 'Roblox');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
 
@@ -301,6 +370,7 @@ async function runViewport(browser, siteUrl, viewport) {
     checks,
     requestHosts: [...requestHosts],
     requestedScripts: [...new Set(requestedScripts)],
+    verifyRequestsDuringQa: verifyRequests.length,
     injectedHudBlockedByCsp: injectedHudBlocked.length,
   };
 }

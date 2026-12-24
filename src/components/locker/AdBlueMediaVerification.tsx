@@ -1,12 +1,18 @@
-import { adnMediaConfig, type AdnMediaConfig, type AdnMediaVerificationState } from './AdnMediaConfig';
+import {
+  adBlueMediaConfig,
+  type AdBlueMediaConfig,
+  type AdBlueMediaVerificationState,
+} from './AdBlueMediaConfig';
 import { Icon, type IconName } from '../ui/Icon';
 
-export interface AdnMediaVerificationProps {
-  /** Authoritative state supplied by the official AdnMedia integration. */
-  state: AdnMediaVerificationState;
+export interface AdBlueMediaVerificationProps {
+  /** Authoritative state supplied by the server-backed AdBlueMedia integration. */
+  state: AdBlueMediaVerificationState;
   /** Title of the offer the state refers to, when one is selected. */
   offerTitle?: string | null;
-  config?: AdnMediaConfig;
+  /** Optional context message for pending/unavailable checks. */
+  message?: string | null;
+  config?: AdBlueMediaConfig;
 }
 
 interface VerificationPresentation {
@@ -15,7 +21,7 @@ interface VerificationPresentation {
   message: string;
 }
 
-function present(state: AdnMediaVerificationState, config: AdnMediaConfig): VerificationPresentation {
+function present(state: AdBlueMediaVerificationState, config: AdBlueMediaConfig): VerificationPresentation {
   switch (state) {
     case 'completed':
       return { icon: 'checkCircle', tone: 'completed', message: config.copy.completedVerification };
@@ -31,16 +37,16 @@ function present(state: AdnMediaVerificationState, config: AdnMediaConfig): Veri
 }
 
 /**
- * Displays only the verification state handed to it by the integration
- * layer. It has no timers, simulated progress or automatic success: a
- * 'completed' state is shown only when the official AdnMedia response has
- * already confirmed completion.
+ * Displays only the verification state returned by our backend. It has no
+ * fake timers, simulated progress or automatic success: 'completed' appears
+ * only after a real AdBlueMedia lead has been correlated by the server.
  */
-export function AdnMediaVerification({
+export function AdBlueMediaVerification({
   state,
   offerTitle,
-  config = adnMediaConfig,
-}: AdnMediaVerificationProps) {
+  message,
+  config = adBlueMediaConfig,
+}: AdBlueMediaVerificationProps) {
   const view = present(state, config);
 
   return (
@@ -48,7 +54,7 @@ export function AdnMediaVerification({
       className={`adn-verification adn-verification--${view.tone}`}
       role="status"
       aria-live="polite"
-      data-component="AdnMediaVerification"
+      data-component="AdBlueMediaVerification"
       data-state={state}
     >
       <span className="adn-verification__icon" aria-hidden="true">
@@ -56,7 +62,7 @@ export function AdnMediaVerification({
       </span>
       <span className="adn-verification__text">
         {offerTitle && <strong>{offerTitle}</strong>}
-        <span>{view.message}</span>
+        <span>{message ?? view.message}</span>
       </span>
     </div>
   );

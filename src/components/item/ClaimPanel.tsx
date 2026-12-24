@@ -20,11 +20,11 @@ export function ClaimPanel({ item }: ClaimPanelProps) {
           <p className="eyebrow">Reward claim</p>
           <h2 id="claim-panel-title">Claim {item.name}</h2>
         </div>
-        <span className="status-pill">Verification not configured</span>
+        <span className="status-pill">AdBlueMedia Content Locker</span>
       </div>
       <p className="claim-panel__lead">
-        Open the claim window to enter a Roblox username and see the current verification stage. No password is ever
-        requested.
+        Open the claim window to enter a Roblox username, confirm the public profile and load eligible offers from
+        AdBlueMedia. No password is ever requested.
       </p>
       <div className="claim-panel__actions">
         <button type="button" className="btn btn--claim" onClick={() => openClaim(rewardClaimTarget(item))}>
@@ -33,7 +33,7 @@ export function ClaimPanel({ item }: ClaimPanelProps) {
         </button>
         <span className="claim-panel__meta">
           <Icon name="lock" size={14} />
-          Delivery is not active in this build.
+          Completion is confirmed only by AdBlueMedia.
         </span>
       </div>
     </section>
