@@ -1,0 +1,56 @@
+name: Live visual QA
+
+# Manual, repeatable browser QA. It runs the landing-page journey against the
+# live Netlify site (or documents the public reference flow) and uploads
+# screenshots as a workflow artifact. It does not deploy anything.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to capture
+        type: choice
+        default: site
+        options:
+          - site
+          - reference
+          - both
+      site_url:
+        description: Deployed site URL to test
+        type: string
+        default: https://steal-an-egg-o9qg.netlify.app
+
+permissions:
+  contents: read
+
+jobs:
+  visual-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser journey
+        env:
+          QA_TARGET: ${{ inputs.target }}
+          QA_SITE_URL: ${{ inputs.site_url }}
+        run: node scripts/qa/visual-qa.mjs
+
+      - name: Upload screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-qa-${{ inputs.target }}-${{ github.run_number }}
+          path: qa-artifacts
+          if-no-files-found: warn
+          retention-days: 14

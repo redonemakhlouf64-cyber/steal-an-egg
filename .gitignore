@@ -8,3 +8,6 @@ coverage
 .env
 .env.*
 !.env.example
+
+# QA artifacts (Playwright screenshots/results from CI)
+qa-artifacts/
