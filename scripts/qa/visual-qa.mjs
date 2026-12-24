@@ -6,6 +6,7 @@
  * QA_TARGET=both       runs both.
  */
 import { runReferenceResearch } from './reference-research.mjs';
+import { runStealAnEggsResearch } from './stealaneggs-research.mjs';
 import { runSiteJourney } from './site-journey.mjs';
 
 const target = process.env.QA_TARGET || 'site';
@@ -13,7 +14,14 @@ const siteUrl = (process.env.QA_SITE_URL || 'https://steal-an-egg-o9qg.netlify.a
 
 async function main() {
   if (target === 'reference' || target === 'both') {
-    await runReferenceResearch();
+    // Reference capture is research only: a failure there must not block site QA.
+    for (const study of [runReferenceResearch, runStealAnEggsResearch]) {
+      try {
+        await study();
+      } catch (error) {
+        console.error('reference study failed (continuing):', error);
+      }
+    }
   }
   if (target === 'site' || target === 'both') {
     await runSiteJourney(siteUrl);

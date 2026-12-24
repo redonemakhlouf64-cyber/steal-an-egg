@@ -1,3 +1,5 @@
+export const FEATURED_REWARD_SLUG = 'aurora-gragon';
+
 export const SITE = {
   name: 'Steal An Egg',
   tagline: 'Official Item Distribution Center 2026',
@@ -16,6 +18,8 @@ export const SITE = {
     { icon: 'bolt', label: 'Instant Delivery' },
     { icon: 'checkCircle', label: '100% Free' },
   ],
+  /** Footer disclosure shown next to the reference link. */
+  buildNote: 'Fan-made catalog recreation. Reward delivery is not configured in this build.',
 } as const;
 
 export const NAV_LINKS = [

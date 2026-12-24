@@ -59,7 +59,14 @@ for (const route of routes) {
   check(!html.includes('<!--app-head-->') && !html.includes('<!--app-html-->'), `markers replaced: ${route}`);
   check((html.match(/<h1[\s>]/g) ?? []).length === 1, `single h1: ${route}`);
   check(html.includes('<div id="app"><'), `app markup present: ${route}`);
-  check(html.includes('data-component="ContentLockerPlaceholder"') === route.startsWith('/item/'), `locker placeholder only on item pages: ${route}`);
+  check(!html.includes('data-component="ContentLockerPlaceholder"'), `legacy locker placeholder removed: ${route}`);
+  check(
+    !html.includes('data-component="ContentLockerIntegration"'),
+    `closed popup leaves ContentLockerIntegration unrendered in static HTML: ${route}`,
+  );
+  for (const deceptive of ['ROBLOX VERIFICATION', 'TRANSFER HELD', 'VERIFY & CLAIM ITEM', 'Action Required!']) {
+    check(!html.includes(deceptive), `no deceptive reference copy "${deceptive}" in ${route}`);
+  }
 }
 check(titles.size === routes.length, `all ${routes.length} route titles unique (${titles.size})`);
 
@@ -132,6 +139,7 @@ const entries = await readdir(assetsDir, { recursive: true, withFileTypes: true 
 let totalBytes = 0;
 let jsBytes = 0;
 let cssBytes = 0;
+let bundleText = '';
 for (const entry of entries) {
   if (!entry.isFile()) continue;
   const full = path.join(entry.parentPath ?? entry.path, entry.name);
@@ -139,8 +147,16 @@ for (const entry of entries) {
   totalBytes += info.size;
   if (entry.name.endsWith('.js')) jsBytes += info.size;
   if (entry.name.endsWith('.css')) cssBytes += info.size;
+  if (entry.name.endsWith('.js') || entry.name.endsWith('.css') || entry.name.endsWith('.html')) {
+    bundleText += await readFile(full, 'utf8');
+  }
 }
 check(jsBytes > 0 && cssBytes > 0, 'JS and CSS bundles emitted');
+check(bundleText.includes('ContentLockerIntegration'), 'built bundle contains the isolated ContentLockerIntegration');
+check(!/cloudfront\.net|adbluemedia|lf9beca/i.test(bundleText), 'no third-party locker references in JS/CSS bundles');
+for (const deceptive of ['ROBLOX VERIFICATION', 'TRANSFER HELD', 'VERIFY & CLAIM ITEM', 'Action Required!']) {
+  check(!bundleText.includes(deceptive), `no deceptive reference copy "${deceptive}" in built bundles`);
+}
 const manifest = JSON.parse(await readFile(path.join(publicOrDist('site.webmanifest')), 'utf8'));
 check(manifest.icons?.length >= 2 && manifest.start_url === '/', 'web manifest valid');
 

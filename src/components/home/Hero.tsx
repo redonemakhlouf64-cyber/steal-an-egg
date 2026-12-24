@@ -1,10 +1,17 @@
-import { Link } from 'react-router-dom';
-import { categories, items, privateServers } from '../../data/catalog';
-import { SITE } from '../../data/site';
+import { getItemBySlug, items } from '../../data/catalog';
+import { FEATURED_REWARD_SLUG, SITE } from '../../data/site';
 import { Icon } from '../ui/Icon';
+import { rewardClaimTarget, useClaimDialog } from '../ui/ClaimDialog';
 
-/** Hero card: recreation of the reference header with clearer actions and responsive typography. */
+/**
+ * Compact mobile-first landing hero. It keeps the reference's logo, title,
+ * trust badges and event-drop banner, and adds one prominent CLAIM action that
+ * opens the centered claim popup for the featured reward.
+ */
 export function Hero() {
+  const { openClaim } = useClaimDialog();
+  const featured = getItemBySlug(FEATURED_REWARD_SLUG) ?? items[0];
+
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="container">
@@ -14,7 +21,7 @@ export function Hero() {
               className="hero__logo"
               src="/assets/logos/steal-an-egg-cover-640.webp"
               srcSet="/assets/logos/steal-an-egg-cover-320.webp 320w, /assets/logos/steal-an-egg-cover-640.webp 640w"
-              sizes="(max-width: 640px) 112px, 168px"
+              sizes="(max-width: 640px) 76px, 96px"
               width={640}
               height={640}
               alt="Steal An Egg game artwork"
@@ -29,7 +36,7 @@ export function Hero() {
             <ul className="trust-badges" aria-label="Catalog highlights">
               {SITE.trustBadges.map((badge) => (
                 <li className="trust-badge" key={badge.label}>
-                  <Icon name={badge.icon} size={15} />
+                  <Icon name={badge.icon} size={13} />
                   {badge.label}
                 </li>
               ))}
@@ -37,7 +44,7 @@ export function Hero() {
 
             <div className="stock-banner">
               <span className="stock-banner__label">
-                <Icon name="fire" size={16} />
+                <Icon name="fire" size={14} />
                 {SITE.eventDrop.label}
               </span>
               <span className="stock-banner__count">
@@ -46,30 +53,20 @@ export function Hero() {
             </div>
 
             <div className="hero__actions">
-              <a className="btn btn--primary btn--lg" href="#reward-catalog">
-                Browse Rewards
-                <Icon name="arrowDown" size={18} />
+              <button
+                type="button"
+                className="btn btn--claim hero__claim"
+                onClick={() => openClaim(rewardClaimTarget(featured))}
+                data-testid="hero-claim"
+              >
+                <Icon name="gift" size={17} />
+                <span>Claim {featured.name}</span>
+              </button>
+              <a className="btn btn--ghost hero__browse" href="#reward-catalog">
+                Browse {items.length} rewards
+                <Icon name="arrowDown" size={15} />
               </a>
-              <Link className="btn btn--ghost btn--lg" to="/servers">
-                <Icon name="server" size={18} />
-                Private Servers
-              </Link>
             </div>
-
-            <dl className="hero__stats" aria-label="Catalog at a glance">
-              <div className="hero__stat">
-                <dt>Catalogued rewards</dt>
-                <dd>{items.length}</dd>
-              </div>
-              <div className="hero__stat">
-                <dt>Categories</dt>
-                <dd>{categories.length}</dd>
-              </div>
-              <div className="hero__stat">
-                <dt>Private servers</dt>
-                <dd>{privateServers.length}</dd>
-              </div>
-            </dl>
           </div>
         </div>
       </div>

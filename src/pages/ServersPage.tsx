@@ -28,9 +28,9 @@ export function ServersPage() {
               <Icon name="info" size={19} />
             </span>
             <p>
-              Joining a server and reward delivery are not available in this build.{' '}
-              <strong>Join</strong> opens a reserved placeholder panel, while <strong>Copy ID</strong> copies the server
-              ID to your clipboard.
+              Joining a server and reward delivery are not available in this build. <strong>Join</strong> opens the
+              claim popup (username step, then a reserved verification stage), while <strong>Copy ID</strong> copies
+              the server ID to your clipboard.
             </p>
           </div>
 

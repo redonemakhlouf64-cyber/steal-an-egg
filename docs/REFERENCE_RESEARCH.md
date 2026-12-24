@@ -94,7 +94,7 @@ Each reference card showed: artwork, name, optional status tag, and a `Claim`/cl
 |---------------------|---------------------------|
 | Live search filtering of cards and category pills | **Recreated** as real, URL-backed search (`?q=`) and category filters; also token matching for "Aurora Dragon" → `AURORA GRAGON` |
 | Card claim buttons | **Recreated as navigation** to a real item detail page (`/item/:slug`, `#claim` section) — no dead buttons |
-| `Join` on a private server | Opens an accessible dialog that shows the isolated `ContentLockerPlaceholder`; `Copy ID` copies the server ID (new, useful utility) |
+| `Join` on a private server | Opens the same accessible claim popup (username → confirmation → VERIFY → AdnMedia locker stage); `Copy ID` copies the server ID |
 | External locker script `https://d1chbu4sfo2xhu.cloudfront.net/lf9beca.js` configured with `var fptWf_gcQ_HBOJEc = {"it":4643645,"key":"e10f4"}` and the inline `_Nl()` loader | **Deliberately NOT recreated.** No third-party locker, CPA network, verification or unlocking code is loaded or referenced |
 | "ROBLOX VERIFICATION" modal that asked for a Roblox username | **Deliberately NOT recreated.** Collecting account names to gate a reward is a fake verification pattern |
 | "Delivery" generator modal with fake steps, progress and `TRANSFER HELD (Anti-Bot Check)` / `VERIFY & CLAIM ITEM` | **Deliberately NOT recreated.** There is no real delivery pipeline behind it |
@@ -107,3 +107,21 @@ Each reference card showed: artwork, name, optional status tag, and a `Claim`/cl
 - There are no real item descriptions, release dates, rarity data or prices on the reference; none were invented.
 - Images: 19 hosted on `i.ibb.co`, 4 on `static.wikia.nocookie.net` (filenames ending `.png` but actually WebP). All are archived verbatim; exact URLs are in `src/data/catalog.json` and `docs/ASSET_INVENTORY.md`.
 - The original site has no navigation, detail pages, sitemap or structured data. The recreation adds those as genuine improvements (see README).
+
+
+## 6. Newer reference inspected — `https://stealaneggs.site/STEAL/` (2026-12-24)
+
+A second reference was supplied specifically for the Content Locker experience. Full findings are in
+[docs/CPA_LANDING_RESEARCH.md](CPA_LANDING_RESEARCH.md). Summary:
+
+- Claim buttons call an in-page `openLocker(item, image)` popup: username input (only non-empty validation) →
+  fabricated "Locating account / Generating item / Encrypting transfer / Ready to deliver" progress screens →
+  a 4:59 countdown and an offer list.
+- Offers come from the site's own `api.php` JSON proxy (`url`, `anchor`, `conversion`, `network_icon`,
+  `isCustom`); the page shows only `offers.slice(0, 2)`. Offer links point at `jump.offerclk.net`.
+- Clicking an offer starts polling `https://dtvpp42hfuyb2.cloudfront.net/public/external/check2.php` every 15 s;
+  `isCustom` offers also get a **fake 120 s client-side success timeout**.
+- The lead-check endpoint and offer-click host identify a **CPABuild / AdBlueMedia-style** locker proxied by the
+  reference. **No AdnMedia endpoint, script or identifier was observed.** No reference code, credentials or
+  offer URLs were copied; our implementation uses the same visitor flow shape with honest states, our own
+  branding/artwork and the isolated, fail-closed AdnMedia boundary.

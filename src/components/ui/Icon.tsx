@@ -31,6 +31,13 @@ const ICONS = {
       <path d="M16 3.13a4 4 0 0 1 0 7.75" />
     </>
   ),
+  user: (
+    <>
+      <path d="M19 21v-2a6 6 0 0 0-12 0v2" />
+      <circle cx="13" cy="7" r="4" />
+      <path d="M3 21v-2a4 4 0 0 1 3-3.87" />
+    </>
+  ),
   server: (
     <>
       <rect x="2" y="3" width="20" height="7" rx="2" />
@@ -117,6 +124,12 @@ const ICONS = {
       <path d="m3 11 9-8 9 8" />
       <path d="M5 10v10h14V10" />
       <path d="M9.5 20v-6h5v6" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5V12l3 1.8" />
     </>
   ),
   external: (

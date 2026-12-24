@@ -4,10 +4,10 @@ import { ServerCard } from '../servers/ServerCard';
 import { Icon } from '../ui/Icon';
 import { SectionHeading } from '../ui/SectionHeading';
 
-/** Home-page preview of the two private server listings from the reference page. */
+/** Compact home-page preview of the two private server listings from the reference page. */
 export function PrivateServersSection() {
   return (
-    <section className="section servers-section" aria-labelledby="servers-heading">
+    <section className="section servers-section servers-section--home" aria-labelledby="servers-heading">
       <div className="container">
         <SectionHeading
           id="servers-heading"
@@ -24,7 +24,7 @@ export function PrivateServersSection() {
         />
         <div className="servers-grid">
           {privateServers.map((server) => (
-            <ServerCard key={server.id} server={server} />
+            <ServerCard key={server.id} server={server} compact />
           ))}
         </div>
       </div>

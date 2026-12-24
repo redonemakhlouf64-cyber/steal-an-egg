@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { RewardItem } from '../../data/catalog';
 import { getCategory } from '../../data/catalog';
 import { RewardImage } from '../ui/RewardImage';
+import { rewardClaimTarget, useClaimDialog } from '../ui/ClaimDialog';
 
 interface RewardCardProps {
   item: RewardItem;
@@ -9,8 +10,9 @@ interface RewardCardProps {
   eager?: boolean;
 }
 
-/** Catalog card: artwork, name, optional event tag and a Claim Item call to action. */
+/** Catalog card: artwork, name, optional event tag and a Claim button that opens the claim popup. */
 export function RewardCard({ item, showCategory = false, eager = false }: RewardCardProps) {
+  const { openClaim } = useClaimDialog();
   const category = getCategory(item.category);
   const href = `/item/${item.slug}`;
   const image320 = `/assets/images/${item.slug}-320.webp`;
@@ -36,9 +38,14 @@ export function RewardCard({ item, showCategory = false, eager = false }: Reward
         <Link to={href}>{item.name}</Link>
       </h3>
       {showCategory && category && <p className="reward-card__category">{category.shortLabel}</p>}
-      <Link to={`${href}#claim`} className="btn btn--claim btn--block reward-card__claim" aria-label={`Claim ${item.name}`}>
-        Claim Item
-      </Link>
+      <button
+        type="button"
+        className="btn btn--claim btn--block reward-card__claim"
+        onClick={() => openClaim(rewardClaimTarget(item))}
+        aria-label={`Claim ${item.name}`}
+      >
+        Claim
+      </button>
     </article>
   );
 }

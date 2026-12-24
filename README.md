@@ -9,7 +9,9 @@ published at `https://lionrblx.blogspot.com/?m=1` ("Steal An Egg - Exclusive Eve
 - **Reference:** https://lionrblx.blogspot.com/?m=1
 
 > Fan-made catalog recreation. Not affiliated with Roblox Corporation or the game's developers. Game names,
-> artwork and trademarks belong to their respective owners. Reward delivery is **not** available in this build.
+> artwork and trademarks belong to their respective owners. Reward delivery is **not** available in this build:
+> the AdnMedia Content Locker stage is fully implemented but fails closed until official AdnMedia integration
+> details are provided (see [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md)).
 
 ## What was built
 
@@ -27,12 +29,21 @@ navigable catalog site while keeping the reference's identity, content, order an
   (`Aurora Dragon` → `AURORA GRAGON`), with clear/reset controls and an empty state.
 - **Category filtering** — filter pills on the home page, category links on inner pages.
 - **Pagination** — 12 rewards per page on `/rewards` and category pages with accessible page controls.
-- **Item detail pages** — large WebP artwork, tag, catalogue position, related rewards, and a reserved
-  claim panel holding the isolated `ContentLockerPlaceholder`.
-- **Private servers** — real Copy ID action (clipboard + live feedback) and a **Join** button that opens an
-  accessible dialog containing the reserved placeholder.
-- **Content Locker is NOT implemented** — no third-party locker, verification, account collection, fake
-  delivery animation or fake live-claim toast. See [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md).
+- **Item detail pages** — large WebP artwork, tag, catalogue position, related rewards, and a claim panel with
+  a working `Claim <name>` button; informational status chip only, no inline locker.
+- **Private servers** — real Copy ID action (clipboard + live feedback) and a **Join** button that opens the
+  same accessible claim popup.
+- **Claim popup flow** — one centered, mobile-first modal owned by `ClaimDialogProvider`:
+  **CLAIM → username (validated) → confirmation showing the selected item artwork + username → VERIFY →
+  AdnMedia Content Locker stage**. The landing stays mounted and visible behind the overlay; X / Escape /
+  backdrop close it and restore focus. No redirects.
+- **AdnMedia Content Locker (fail-closed)** — modular `AdnMediaLocker`, `AdnMediaOfferList`,
+  `AdnMediaOfferCard`, `AdnMediaVerification`, `AdnMediaConfig` (+ `ContentLockerIntegration` boundary). The
+  default build loads no third-party scripts, makes no network calls, renders no fake offers and shows an
+  explicit "Verification not configured / AdnMedia not connected" panel. When an authorized adapter supplies
+  real offers and verification state, it renders up to four offers, the selected offer at the top, safe
+  official action links, and authoritative pending/success/failed status. See
+  [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md).
 - **Design improvements** — desktop layout up to 1200px (reference was a 480px column), 2/3/4-column grid,
   sticky header with mobile drawer, self-hosted Outfit variable font, inline SVG icon set, focus-visible styles,
   skip link, reduced-motion support, loading skeletons and image-error fallbacks.
@@ -53,8 +64,8 @@ navigable catalog site while keeping the reference's identity, content, order an
 | `/category/pets` | Pets & Event Rewards (18) |
 | `/category/trails` | Trails (3) |
 | `/category/eggs` | Eggs (2) |
-| `/item/:slug` | Detail page for all 23 items — artwork, tag, catalogue position, claim panel, 4 related rewards |
-| `/servers` | Private server listings, Copy ID, Join dialog with reserved placeholder |
+| `/item/:slug` | Detail page for all 23 items — artwork, tag, catalogue position, claim panel (opens claim popup), 4 related rewards |
+| `/servers` | Private server listings, Copy ID, Join (opens claim popup) |
 | `/404` (`404.html`) | Friendly not-found page, served with HTTP 404 for unknown URLs and rendered in-app for unknown items/categories |
 
 ## Screenshots of the reference vs. the recreation
@@ -65,10 +76,10 @@ navigable catalog site while keeping the reference's identity, content, order an
 | Navigation | None | Sticky header, desktop nav, mobile drawer, footer link columns |
 | Search | Inline filter | URL-synced live search (`?q=`), clear/reset, empty state, a11y status |
 | Categories | Pills scroll in one page | Pills + dedicated category routes with pagination |
-| Items | Card + dead claim button | Card linking to a real detail page with artwork, metadata, related items |
-| Servers | Join (fake flow) | Copy ID + Join dialog with reserved placeholder |
+| Items | Card + dead claim button | Card linking to a real detail page with artwork, metadata, related items; `Claim` opens the staged popup |
+| Servers | Join (fake flow) | Copy ID + Join opens the staged claim popup |
 | SEO | Title only | Per-route meta, canonical, OG/Twitter, JSON-LD, sitemap, robots |
-| Delivery / locker | Third-party `lf9beca.js` + fake verification/delivery + fake live-claim toast | Not recreated — isolated placeholder only |
+| Delivery / locker | Third-party CPABuild/AdBlueMedia script + fake verification/delivery + fake live-claim toast (newer reference `stealaneggs.site/STEAL/`: own `api.php` proxy, max 2 offers, fake progress, 120s client-side "unlock", CloudFront lead polling) | Isolated AdnMedia Content Locker boundary with the equivalent CLAIM → username → confirmation → VERIFY → locker flow, fail-closed until official AdnMedia docs/credentials are configured; no fake progress or completion |
 | Fonts | Google Fonts CDN | Self-hosted Outfit variable woff2 |
 | Images | Remote hotlinks (i.ibb.co / wikia) | Local WebP renditions (320w/640w) |
 
@@ -91,7 +102,7 @@ npm install
 npm run dev        # local dev server at http://localhost:5173
 npm run build      # client build + SSR build + prerender (29 routes, 404, sitemap, robots)
 npm run preview    # preview the production build
-npm test           # Vitest + Testing Library (30 tests)
+npm test           # Vitest + Testing Library (40 tests)
 npm run typecheck  # tsc --noEmit
 npm run verify:dist
 ```
@@ -119,12 +130,13 @@ src/
   components/
     layout/                    TickerBar, Header, Footer, Layout, ScrollManager, BackToTop, SeoManager, ErrorBoundary
     ui/                        Icon, RewardImage, SearchBar, CategoryChips, Pagination, EmptyState, Breadcrumbs,
-                               PageHero, SectionHeading, ClaimDialog (portal + context)
+                               PageHero, SectionHeading, ClaimDialog (portal + context, 3-stage flow)
     home/                      Hero, PrivateServersSection
     rewards/                   RewardCard, RewardGrid, CategoryStrip
     servers/                   ServerCard
     item/                      ClaimPanel
-    locker/                    ContentLockerPlaceholder, lockerConfig (isolated, no-op placeholder)
+    locker/                    AdnMediaConfig, AdnMediaLocker, AdnMediaOfferList, AdnMediaOfferCard,
+                               AdnMediaVerification, ContentLockerIntegration, claimPopupConfig
   data/                        catalog.json (authoritative 23-item dataset), catalog.ts, site.ts
   lib/                         rewards.ts (search/filter/paginate), seo.ts, useSeo.ts, a11y.ts
   pages/                       HomePage, RewardsPage, CategoryPage, ItemPage, ServersPage, NotFoundPage
@@ -162,7 +174,8 @@ netlify.toml                   Build, CSP/security headers, cache policy
 ## Documentation
 
 - [docs/REFERENCE_RESEARCH.md](docs/REFERENCE_RESEARCH.md) — reference analysis, preserved content, omitted fake flows
+- [docs/CPA_LANDING_RESEARCH.md](docs/CPA_LANDING_RESEARCH.md) — newer reference (`stealaneggs.site/STEAL/`) locker study and provider identification
 - [docs/ASSET_INVENTORY.md](docs/ASSET_INVENTORY.md) — every image, source URL and rendition
-- [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md) — configuration and integration guide
+- [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md) — AdnMedia integration architecture, identifier status, exact missing inputs, security
 - [docs/TESTING.md](docs/TESTING.md) — automated and live verification results
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Netlify/GitHub deployment notes and environment
