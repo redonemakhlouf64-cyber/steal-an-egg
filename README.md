@@ -1,12 +1,10 @@
 # Steal An Egg Rewards
 
-A modern, responsive, statically prerendered recreation of the **Steal An Egg** reward catalog originally
-published at `https://lionrblx.blogspot.com/?m=1` ("Steal An Egg - Exclusive Event Rewards").
+A modern, responsive, statically prerendered recreation of the **Steal An Egg** reward catalog ("Steal An Egg - Exclusive Event Rewards").
 
 - **Live site:** https://steal-an-egg-o9qg.netlify.app
 - **GitHub repository:** https://github.com/redonemakhlouf64-cyber/steal-an-egg
 - **Netlify project:** `steal-an-egg-o9qg` (site ID `d10cc8c7-427e-4371-a88f-1a83df35ab7d`)
-- **Reference:** https://lionrblx.blogspot.com/?m=1
 
 > Fan-made catalog recreation. Not affiliated with Roblox Corporation or the game's developers. Game names,
 > artwork and trademarks belong to their respective owners. The reward flow uses real public Roblox profile
@@ -186,6 +184,7 @@ netlify.toml                   Build, functions directory, CSP/security headers,
 
 ## Documentation
 
+- [docs/DESIGN_REDESIGN.md](docs/DESIGN_REDESIGN.md) — "Nest & Turf" palette, tokens, locker showcase, skills researched
 - [docs/REFERENCE_RESEARCH.md](docs/REFERENCE_RESEARCH.md) — reference analysis, preserved content, omitted fake flows
 - [docs/CPA_LANDING_RESEARCH.md](docs/CPA_LANDING_RESEARCH.md) — newer reference (`stealaneggs.site/STEAL/`) locker study and provider identification
 - [docs/ASSET_INVENTORY.md](docs/ASSET_INVENTORY.md) — every image, source URL and rendition
