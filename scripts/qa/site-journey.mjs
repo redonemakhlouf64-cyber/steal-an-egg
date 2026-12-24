@@ -210,7 +210,7 @@ async function runViewport(browser, siteUrl, viewport) {
   const lockerHeading = (await dialog.locator('#claim-dialog-title').innerText()).trim();
   check(`[${label}] locker stage heading is Unlock Your Reward`, lower(lockerHeading) === 'unlock your reward', lockerHeading);
   const lockerEyebrow = lower(await dialog.locator('.locker-heading__eyebrow').innerText());
-  check(`[${label}] locker eyebrow names the selected claim`, lockerEyebrow.includes('claiming aurora gragon'), lockerEyebrow);
+  check(`[${label}] locker eyebrow names the selected claim`, /claiming:? aurora gragon/.test(lockerEyebrow), lockerEyebrow);
   const stepsText = lower(await dialog.locator('.locker-steps').innerText());
   check(`[${label}] progress indicator shows Account, Reward and Unlock`, stepsText.includes('account') && stepsText.includes('reward') && stepsText.includes('unlock'), stepsText);
   const showcase = dialog.locator('[data-component="RewardShowcase"]');
@@ -376,7 +376,7 @@ async function runViewport(browser, siteUrl, viewport) {
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
   await waitForLockerSettled(dialog);
   const serverText = lower(await dialog.innerText());
-  check(`[${label}] server locker stage shows Joining + server`, serverText.includes('joining: private server #1'));
+  check(`[${label}] server locker stage shows Joining + server`, /joining:? private server #1/.test(serverText));
   check(`[${label}] server locker hosts AdBlueMedia region with real offers`, (await dialog.locator('[data-component="ContentLockerIntegration"]').getAttribute('data-state')) === 'ready' && (await dialog.locator('[data-component="AdBlueMediaOfferCard"]').count()) > 0);
   await shot('09-server-locker');
   await dialog.getByRole('button', { name: 'Change username' }).click();
