@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
   adBlueMediaConfig,
   safeHttpUrl,
@@ -18,10 +18,11 @@ export interface AdBlueMediaOfferCardProps {
 }
 
 /**
- * One compact horizontal real AdBlueMedia offer row: small SVG gift icon,
- * provider title/description, and one compact action (Select, or Open once
- * selected). Renders only provider-supplied `anchor`, `conversion` and a safe
- * `url`; opening never marks completion by itself.
+ * One compact horizontal real AdBlueMedia offer row: the provider-supplied
+ * `network_icon` artwork (through our same-origin proxy) or a clean built-in
+ * fallback, provider title/description, and one compact action (Select, or
+ * Open once selected). Renders only provider-supplied `anchor`, `conversion`,
+ * `network_icon` and a safe `url`; opening never marks completion by itself.
  */
 export function AdBlueMediaOfferCard({
   offer,
@@ -32,8 +33,14 @@ export function AdBlueMediaOfferCard({
   config = adBlueMediaConfig,
 }: AdBlueMediaOfferCardProps) {
   const titleId = useId();
+  const [iconFailed, setIconFailed] = useState(false);
   const actionUrl = safeHttpUrl(offer.actionUrl);
   const { copy } = config;
+  const iconUrl = offer.iconUrl;
+
+  useEffect(() => {
+    setIconFailed(false);
+  }, [iconUrl]);
 
   return (
     <article
@@ -43,9 +50,27 @@ export function AdBlueMediaOfferCard({
       data-offer-id={offer.id}
       data-selected={selected ? 'true' : 'false'}
       data-completed={completed ? 'true' : 'false'}
+      data-offer-artwork={iconUrl && !iconFailed ? 'provider' : 'fallback'}
     >
       <span className="adn-offer__media" aria-hidden="true">
-        <Icon name={completed ? 'checkCircle' : 'gift'} size={16} />
+        {iconUrl && !iconFailed ? (
+          <img
+            className="adn-offer__icon"
+            src={iconUrl}
+            alt=""
+            width={36}
+            height={36}
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            referrerPolicy="no-referrer"
+            onError={() => setIconFailed(true)}
+          />
+        ) : (
+          <span className="adn-offer__media-fallback">
+            <Icon name={completed ? 'checkCircle' : 'gift'} size={18} />
+          </span>
+        )}
       </span>
 
       <div className="adn-offer__body">

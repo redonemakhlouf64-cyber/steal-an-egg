@@ -63,6 +63,7 @@ export interface AdBlueMediaVerifyInput {
 
 const OFFERS_ENDPOINT = '/api/adbluemedia/offers';
 const VERIFY_ENDPOINT = '/api/adbluemedia/verify';
+const ICON_PROXY_PATTERN = /^\/api\/adbluemedia\/icon\?t=[A-Za-z0-9_.-]+$/;
 const REQUEST_TIMEOUT_MS = 15000;
 
 const ERROR_CODES: ReadonlySet<string> = new Set([
@@ -90,6 +91,12 @@ function safeOfferUrl(value: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** Only accepts our signed same-origin artwork proxy path. */
+function safeIconProxyUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 4096) return null;
+  return ICON_PROXY_PATTERN.test(value) ? value : null;
 }
 
 function parseErrorEnvelope(payload: unknown, status: number): AdBlueMediaError {
@@ -198,6 +205,7 @@ export async function fetchAdBlueMediaOffers(
       title: raw.title,
       description: raw.description,
       actionUrl,
+      iconUrl: safeIconProxyUrl(raw.iconUrl),
       verificationToken: raw.verificationToken,
     });
   }

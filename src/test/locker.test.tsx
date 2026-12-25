@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { AdBlueMediaOfferCard } from '../components/locker/AdBlueMediaOfferCard';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -124,6 +125,15 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
       expect(within(region).getByRole('heading', { level: 4, name: offer.title })).toBeInTheDocument();
       expect(within(region).getByText(offer.description)).toBeInTheDocument();
       if (index > 0) expect(within(region).queryByText(`Provider Offer ${index + 5}`)).not.toBeInTheDocument();
+    }
+    const offerIcons = region.querySelectorAll<HTMLImageElement>('.adn-offer__icon');
+    expect(offerIcons).toHaveLength(4);
+    for (const icon of offerIcons) {
+      expect(icon).toHaveAttribute('src', expect.stringMatching(/^\/api\/adbluemedia\/icon\?t=/));
+      expect(icon).toHaveAttribute('width', '36');
+      expect(icon).toHaveAttribute('height', '36');
+      expect(icon).toHaveAttribute('loading', 'lazy');
+      expect(icon).toHaveAttribute('decoding', 'async');
     }
     expect(within(region).queryByText('Provider Offer 5')).not.toBeInTheDocument();
     expect(within(region).queryByText('Provider Offer 6')).not.toBeInTheDocument();
@@ -389,6 +399,30 @@ describe('AdBlueMedia presentational pieces', () => {
     expect(screen.getByText('Unavailable')).toBeInTheDocument();
   });
 
+  it('shows the provider-supplied app artwork on the left and falls back cleanly when an icon fails', () => {
+    const withIcon: AdBlueMediaOffer = { ...makeClientOffer(1), iconUrl: '/api/adbluemedia/icon?t=icon-token-1.' + 'i'.repeat(32) };
+    const { rerender, container } = render(
+      <AdBlueMediaOfferCard offer={withIcon} selected={false} onSelect={() => undefined} />,
+    );
+    const card = container.querySelector('[data-component="AdBlueMediaOfferCard"]') as HTMLElement;
+    expect(card).toHaveAttribute('data-offer-artwork', 'provider');
+    const media = card.querySelector('.adn-offer__media') as HTMLElement;
+    const img = media.querySelector('img.adn-offer__icon') as HTMLImageElement;
+    expect(media.firstElementChild).toBe(img);
+    expect(img).toHaveAttribute('src', withIcon.iconUrl);
+    expect(img).toHaveAttribute('referrerpolicy', 'no-referrer');
+
+    fireEvent.error(img);
+    expect(card).toHaveAttribute('data-offer-artwork', 'fallback');
+    expect(media.querySelector('img')).toBeNull();
+    expect(media.querySelector('.adn-offer__media-fallback svg')).toBeInTheDocument();
+
+    const noIcon: AdBlueMediaOffer = { ...makeClientOffer(2), iconUrl: null };
+    rerender(<AdBlueMediaOfferCard offer={noIcon} selected={false} onSelect={() => undefined} />);
+    expect(container.querySelector('[data-component="AdBlueMediaOfferCard"]')).toHaveAttribute('data-offer-artwork', 'fallback');
+    expect(container.querySelector('.adn-offer__media-fallback svg')).toBeInTheDocument();
+  });
+
   it('renders one compact timer line strictly from the supplied verification state', () => {
     const { rerender } = render(<AdBlueMediaVerification state="idle" />);
     const status = () => screen.getByRole('status');
@@ -454,6 +488,11 @@ describe('LockerIdentityRow', () => {
       'src',
       '/assets/images/pumpkin-golem-320.webp',
     );
+    const thread = row.querySelector('[data-component="RewardTransferThread"]') as SVGSVGElement;
+    expect(thread).toBeInTheDocument();
+    expect(thread.querySelector('.locker-thread__base')).toHaveAttribute('d', 'M 300 10 C 232 1, 68 1, 0 10');
+    expect(thread.querySelector('.locker-thread__pulse')).toHaveAttribute('pathLength', '100');
+    expect(thread).toHaveAttribute('aria-hidden', 'true');
     // No old oversized showcase, progress or delivery claims.
     expect(row).not.toHaveTextContent(/waiting|delivered|granted|unlock/i);
     expect(container.querySelector('[data-component="LockerProgress"], [data-component="RewardShowcase"]')).toBeNull();

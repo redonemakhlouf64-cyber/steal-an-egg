@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AdBlueMediaApiError,
   decodeProviderText,
+  handleAdBlueMediaIconRequest,
   handleAdBlueMediaOffersRequest,
   handleAdBlueMediaVerifyRequest,
   leadMatchesSession,
   parseVerificationLeads,
   readAdBlueMediaConfig,
   resetAdBlueMediaRateLimitsForTests,
+  safeProviderImageUrl,
   type LeadCorrelationProfile,
   type OfferTokenPayload,
   type SessionPayload,
@@ -250,6 +252,131 @@ describe('AdBlueMedia offers function', () => {
     expect(limited.status).toBe(429);
     expect((await limited.json()).error.code).toBe('rate_limited');
     expect(fetchMock).toHaveBeenCalledTimes(20);
+  });
+});
+
+describe('AdBlueMedia provider artwork proxy', () => {
+  it('signs safe provider network_icon URLs into a same-origin proxy path and drops unsafe icons', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse([
+        feedOffer(1, { network_icon: 'https://cdn.affise.com/affise-media/icon.200x200.png' }),
+        feedOffer(2, { network_icon: 'https://www.google.com/s2/favicons?domain=sofi.com&sz=128' }),
+        feedOffer(3, { network_icon: 'javascript:alert(1)' }),
+        feedOffer(4, { network_icon: 'http://cdn.affise.com/icon.png' }),
+        feedOffer(5, { network_icon: 'https://127.0.0.1/icon.png' }),
+      ]),
+    );
+    const response = await handleAdBlueMediaOffersRequest(
+      request('/api/adbluemedia/offers', { body: OFFERS_BODY }),
+      { env: TEST_ENV, now: () => NOW, fetchImpl: fetchMock as unknown as typeof fetch },
+    );
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.offers[0].iconUrl).toMatch(/^\/api\/adbluemedia\/icon\?t=[A-Za-z0-9_.~%-]+$/);
+    expect(payload.offers[1].iconUrl).toMatch(/^\/api\/adbluemedia\/icon\?t=/);
+    expect(payload.offers[2].iconUrl).toBeNull();
+    expect(payload.offers[3].iconUrl).toBeNull();
+    expect(payload.offers[4].iconUrl).toBeNull();
+    const bodyText = JSON.stringify(payload);
+    expect(bodyText).not.toContain('cdn.affise.com');
+    expect(bodyText).not.toContain('google.com');
+    expect(bodyText).not.toContain('javascript:');
+    expect(safeProviderImageUrl('https://cdn.affise.com/a.png')).toBe('https://cdn.affise.com/a.png');
+    expect(safeProviderImageUrl('https://localhost/a.png')).toBeNull();
+    expect(safeProviderImageUrl('https://user:pass@cdn.affise.com/a.png')).toBeNull();
+  });
+
+  it('streams the exact provider image from our origin with safe image-only headers', async () => {
+    const issued = await issueTokens(
+      (async () =>
+        jsonResponse([feedOffer(1, { network_icon: 'https://cdn.affise.com/affise-media/icon.200x200.png' })])) as unknown as typeof fetch,
+    );
+    const offersResponse = await handleAdBlueMediaOffersRequest(
+      request('/api/adbluemedia/offers', { body: OFFERS_BODY }),
+      {
+        env: TEST_ENV,
+        now: () => NOW,
+        fetchImpl: (async () =>
+          jsonResponse([feedOffer(1, { network_icon: 'https://cdn.affise.com/affise-media/icon.200x200.png' })])) as unknown as typeof fetch,
+      },
+    );
+    expect(issued.offers).toHaveLength(1);
+    const iconUrl = ((await offersResponse.json()) as { offers: { iconUrl: string }[] }).offers[0].iconUrl;
+    const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const iconFetch = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe('https://cdn.affise.com/affise-media/icon.200x200.png');
+      return new Response(bytes, {
+        status: 200,
+        headers: { 'Content-Type': 'image/png; charset=binary', 'Content-Length': String(bytes.byteLength) },
+      });
+    });
+    const response = await handleAdBlueMediaIconRequest(request(iconUrl, { method: 'GET' }), {
+      env: TEST_ENV,
+      now: () => NOW,
+      fetchImpl: iconFetch as unknown as typeof fetch,
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(response.headers.get('cache-control')).toBe('public, max-age=86400, stale-while-revalidate=604800');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('content-length')).toBe('8');
+    expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([...bytes]);
+    expect(iconFetch).toHaveBeenCalledTimes(1);
+
+    const missing = await handleAdBlueMediaIconRequest(request('/api/adbluemedia/icon?t=bad.token', { method: 'GET' }), {
+      env: TEST_ENV,
+      now: () => NOW,
+      fetchImpl: iconFetch as unknown as typeof fetch,
+    });
+    expect(missing.status).toBe(404);
+    const expired = await handleAdBlueMediaIconRequest(request(iconUrl, { method: 'GET' }), {
+      env: TEST_ENV,
+      now: () => NOW + 31 * 60 * 1000,
+      fetchImpl: iconFetch as unknown as typeof fetch,
+    });
+    expect(expired.status).toBe(404);
+    const wrongMethod = await handleAdBlueMediaIconRequest(request(iconUrl, { method: 'POST', body: {} }), {
+      env: TEST_ENV,
+      now: () => NOW,
+      fetchImpl: iconFetch as unknown as typeof fetch,
+    });
+    expect(wrongMethod.status).toBe(405);
+    expect(wrongMethod.headers.get('allow')).toBe('GET, HEAD');
+    expect(iconFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects non-image content and unsafe redirects instead of serving them', async () => {
+    const offersResponse = await handleAdBlueMediaOffersRequest(
+      request('/api/adbluemedia/offers', { body: OFFERS_BODY }),
+      {
+        env: TEST_ENV,
+        now: () => NOW,
+        fetchImpl: (async () =>
+          jsonResponse([feedOffer(1, { network_icon: 'https://cdn.affise.com/icon.png' })])) as unknown as typeof fetch,
+      },
+    );
+    const iconUrl = ((await offersResponse.json()) as { offers: { iconUrl: string }[] }).offers[0].iconUrl;
+    const htmlFetch = vi.fn(async () => new Response('<html>not an image</html>', {
+      status: 200,
+      headers: { 'Content-Type': 'text/html' },
+    }));
+    const htmlResponse = await handleAdBlueMediaIconRequest(request(iconUrl, { method: 'GET' }), {
+      env: TEST_ENV,
+      now: () => NOW,
+      fetchImpl: htmlFetch as unknown as typeof fetch,
+    });
+    expect(htmlResponse.status).toBe(404);
+
+    const redirectFetch = vi.fn(async () =>
+      new Response(null, { status: 302, headers: { Location: 'http://127.0.0.1/private.png' } }),
+    );
+    const redirectResponse = await handleAdBlueMediaIconRequest(request(iconUrl, { method: 'GET' }), {
+      env: TEST_ENV,
+      now: () => NOW,
+      fetchImpl: redirectFetch as unknown as typeof fetch,
+    });
+    expect(redirectResponse.status).toBe(404);
+    expect(redirectFetch).toHaveBeenCalledTimes(1);
   });
 });
 

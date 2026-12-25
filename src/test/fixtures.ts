@@ -25,6 +25,7 @@ export interface FixtureOffer {
   title: string;
   description: string;
   actionUrl: string;
+  iconUrl: string | null;
   verificationToken: string;
 }
 
@@ -34,6 +35,7 @@ export function makeClientOffer(index: number): FixtureOffer {
     title: `Provider Offer ${index}`,
     description: `Provider conversion ${index}`,
     actionUrl: `https://offers.example.test/click/${index}`,
+    iconUrl: `/api/adbluemedia/icon?t=icon-token-${index}.${'i'.repeat(32)}`,
     verificationToken: `offer-token-${index}-${'t'.repeat(24)}`,
   };
 }

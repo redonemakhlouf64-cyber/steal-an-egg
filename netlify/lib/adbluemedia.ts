@@ -2,8 +2,12 @@
  * AdBlueMedia server-side integration core.
  *
  * Official provider endpoints:
- *   Offers: https://d3r33tlb373kwk.cloudfront.net/public/offers/feed.php
- *   Leads:  https://d3r33tlb373kwk.cloudfront.net/public/external/check2.php
+ *   Offers: https://dtvpp42hfuyb2.cloudfront.net/public/offers/feed.php
+ *   Leads:  https://dtvpp42hfuyb2.cloudfront.net/public/external/check2.php
+ *
+ * Provider offer artwork (`network_icon`) is never hotlinked by the browser:
+ * it is signed into a short-lived token and streamed through our same-origin
+ * `/api/adbluemedia/icon` function, keeping the strict CSP image allow-list.
  *
  * The Offers API key and numeric publisher ID are read only from server
  * environment variables and are never returned to the browser or logged.
@@ -26,7 +30,22 @@ export const OFFERS_API_URL = 'https://dtvpp42hfuyb2.cloudfront.net/public/offer
 export const VERIFICATION_API_URL = 'https://dtvpp42hfuyb2.cloudfront.net/public/external/check2.php';
 export const ADBLUEMEDIA_PUBLISHER_ENV = 'ADBLUEMEDIA_PUBLISHER_ID';
 export const ADBLUEMEDIA_API_KEY_ENV = 'ADBLUEMEDIA_API_KEY';
+export const ICON_PROXY_PATH = '/api/adbluemedia/icon';
 
+const ICON_TOKEN_PURPOSE = 'adbluemedia-icon-v1';
+const ICON_MAX_BYTES = 512 * 1024;
+const ICON_TIMEOUT_MS = 6000;
+const ICON_MAX_REDIRECTS = 2;
+const ICON_RATE_LIMIT = 240;
+const ICON_CONTENT_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
+]);
 const UPSTREAM_TIMEOUT_MS = 8000;
 const SESSION_TTL_SECONDS = 30 * 60;
 const MAX_BODY_BYTES = 4096;
@@ -119,11 +138,22 @@ export interface OfferTokenPayload {
   exp: number;
 }
 
+export interface IconTokenPayload {
+  v: 1;
+  typ: 'icon';
+  /** Exact provider `network_icon` URL, validated before signing. */
+  url: string;
+  iat: number;
+  exp: number;
+}
+
 export interface NormalizedOffer {
   id: string;
   title: string;
   description: string;
   actionUrl: string;
+  /** Same-origin signed proxy path for provider `network_icon`, or null. */
+  iconUrl: string | null;
   verificationToken: string;
 }
 
@@ -304,6 +334,24 @@ async function readJsonBody(request: Request): Promise<Record<string, unknown>> 
   return parsed;
 }
 
+/** Accepts only an https provider artwork URL on a public hostname. */
+export function safeProviderImageUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > 2048) return null;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return null;
+  const host = url.hostname.toLowerCase();
+  if (!host || !host.includes('.') || host === 'localhost' || host.endsWith('.localhost')) return null;
+  if (host.endsWith('.local') || host.endsWith('.internal') || isIP(host) !== 0) return null;
+  return url.toString();
+}
+
 function safeOfferUrl(value: unknown): string | null {
   if (typeof value !== 'string' || value.length === 0 || value.length > 2048) return null;
   try {
@@ -414,11 +462,26 @@ function normalizeFeedOffers(
       iat: session.iat,
       exp: session.exp,
     };
+    const providerIconUrl = safeProviderImageUrl(raw.network_icon);
+    let iconUrl: string | null = null;
+    if (providerIconUrl) {
+      const iconPayload: IconTokenPayload = {
+        v: 1,
+        typ: 'icon',
+        url: providerIconUrl,
+        iat: session.iat,
+        exp: session.exp,
+      };
+      iconUrl = `${ICON_PROXY_PATH}?t=${encodeURIComponent(
+        signToken(iconPayload, config.apiKey, ICON_TOKEN_PURPOSE),
+      )}`;
+    }
     offers.push({
       id,
       title: decodeProviderText(raw.anchor),
       description: typeof raw.conversion === 'string' ? decodeProviderText(raw.conversion) : '',
       actionUrl,
+      iconUrl,
       verificationToken: signToken(offerPayload, config.apiKey, 'adbluemedia-offer-v1'),
     });
   }
@@ -531,6 +594,121 @@ export async function handleAdBlueMediaOffersRequest(
     return errorResponse(
       new AdBlueMediaApiError(502, 'provider_unavailable', 'AdBlueMedia offers could not be loaded.'),
     );
+  }
+}
+
+interface FetchedIcon {
+  contentType: string;
+  body: ArrayBuffer;
+}
+
+async function fetchIconUpstream(url: string, fetchImpl: typeof fetch): Promise<FetchedIcon | null> {
+  let target = url;
+  for (let redirect = 0; redirect <= ICON_MAX_REDIRECTS; redirect += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ICON_TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await fetchImpl(target, {
+        method: 'GET',
+        headers: {
+          Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif,image/x-icon,image/*;q=0.8',
+          'User-Agent': 'Mozilla/5.0 (compatible; StealAnEggLocker/1.0)',
+        },
+        redirect: 'manual',
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location');
+      if (!location || redirect === ICON_MAX_REDIRECTS) return null;
+      let resolved: string;
+      try {
+        resolved = new URL(location, target).toString();
+      } catch {
+        return null;
+      }
+      const safeRedirect = safeProviderImageUrl(resolved);
+      if (!safeRedirect) return null;
+      target = safeRedirect;
+      continue;
+    }
+    if (!response.ok) return null;
+    const contentType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    if (!ICON_CONTENT_TYPES.has(contentType)) return null;
+    const declaredLength = Number(response.headers.get('content-length') ?? '');
+    if (Number.isFinite(declaredLength) && declaredLength > ICON_MAX_BYTES) return null;
+    let body: ArrayBuffer;
+    try {
+      body = await response.arrayBuffer();
+    } catch {
+      return null;
+    }
+    if (body.byteLength === 0 || body.byteLength > ICON_MAX_BYTES) return null;
+    return { contentType, body };
+  }
+  return null;
+}
+
+/**
+ * GET /api/adbluemedia/icon?t=<signed-token>
+ * Streams the exact provider `network_icon` through our own origin so the CSP
+ * stays `img-src 'self' data: https://*.rbxcdn.com`. Invalid/expired tokens,
+ * unsafe URLs, non-image responses and upstream failures all return 404 so
+ * the offer row falls back to its clean built-in icon.
+ */
+export async function handleAdBlueMediaIconRequest(
+  request: Request,
+  options: OffersHandlerOptions = {},
+): Promise<Response> {
+  const noStoreHeaders = {
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+  };
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response(null, { status: 405, headers: { ...noStoreHeaders, Allow: 'GET, HEAD' } });
+  }
+  const configResult = readAdBlueMediaConfig(options.env ?? process.env);
+  if (!configResult.ok) return new Response(null, { status: 503, headers: noStoreHeaders });
+  const now = options.now?.() ?? Date.now();
+  const token = new URL(request.url).searchParams.get('t') ?? '';
+  const payload = verifyToken<IconTokenPayload>(token, configResult.config.apiKey, ICON_TOKEN_PURPOSE, now);
+  if (!payload || payload.typ !== 'icon') return new Response(null, { status: 404, headers: noStoreHeaders });
+  const target = safeProviderImageUrl(payload.url);
+  if (!target) return new Response(null, { status: 404, headers: noStoreHeaders });
+
+  try {
+    const ip = getClientIp(request);
+    checkRateLimit(`icon:${ip || 'unknown'}`, ICON_RATE_LIMIT, now);
+    const image = await fetchIconUpstream(target, options.fetchImpl ?? fetch);
+    if (!image) return new Response(null, { status: 404, headers: noStoreHeaders });
+    return new Response(request.method === 'HEAD' ? null : image.body, {
+      status: 200,
+      headers: {
+        'Content-Type': image.contentType,
+        'Content-Length': String(image.body.byteLength),
+        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+        'X-Content-Type-Options': 'nosniff',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      },
+    });
+  } catch (error) {
+    if (error instanceof AdBlueMediaApiError && error.code === 'rate_limited') {
+      return new Response(null, {
+        status: 429,
+        headers: {
+          ...noStoreHeaders,
+          ...(error.retryAfterSeconds ? { 'Retry-After': String(error.retryAfterSeconds) } : {}),
+        },
+      });
+    }
+    return new Response(null, { status: 404, headers: noStoreHeaders });
   }
 }
 

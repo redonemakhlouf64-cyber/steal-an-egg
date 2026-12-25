@@ -13,8 +13,9 @@
  *   ADBLUEMEDIA_API_KEY        32-character Offers API key from the dashboard
  *
  * Offer data shown in the locker comes only from AdBlueMedia's feed response
- * fields (`anchor`, `url`, `conversion`). No offers, descriptions, icons or
- * completion states are fabricated client-side.
+ * fields (`anchor`, `url`, `conversion` and provider artwork `network_icon`,
+ * proxied by our same-origin icon function). No offers, descriptions, icons
+ * or completion states are fabricated client-side.
  */
 
 export type AdBlueMediaIntegrationState = 'ready' | 'configuration_missing';
@@ -36,6 +37,11 @@ export interface AdBlueMediaOffer {
   description: string;
   /** Provider `url` value, validated as an http(s) URL. */
   actionUrl: string | null;
+  /**
+   * Same-origin signed proxy path for the exact provider `network_icon`
+   * artwork, or null when the provider supplied no safe image URL.
+   */
+  iconUrl: string | null;
   /** Signed short-lived token binding this offer to the visit session. */
   verificationToken: string;
 }
