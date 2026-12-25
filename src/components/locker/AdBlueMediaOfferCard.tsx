@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import {
   adBlueMediaConfig,
+  safeHttpUrl,
   type AdBlueMediaConfig,
   type AdBlueMediaOffer,
 } from './AdBlueMediaConfig';
@@ -10,27 +11,28 @@ export interface AdBlueMediaOfferCardProps {
   offer: AdBlueMediaOffer;
   selected: boolean;
   completed?: boolean;
-  /** 1-based display position in the current provider response. */
-  index?: number;
   onSelect: (offer: AdBlueMediaOffer) => void;
+  /** Fired when the visitor opens the real provider link for this offer. */
+  onOpen?: (offer: AdBlueMediaOffer) => void;
   config?: AdBlueMediaConfig;
 }
 
 /**
- * One real AdBlueMedia offer. Renders only the provider-supplied `anchor`,
- * `conversion` and safe `url`. Selecting a card only records the selection;
- * the Open Offer link lives in the Selected Offer panel and never marks the
- * offer complete by itself.
+ * One compact horizontal real AdBlueMedia offer row: small SVG gift icon,
+ * provider title/description, and one compact action (Select, or Open once
+ * selected). Renders only provider-supplied `anchor`, `conversion` and a safe
+ * `url`; opening never marks completion by itself.
  */
 export function AdBlueMediaOfferCard({
   offer,
   selected,
   completed = false,
-  index,
   onSelect,
+  onOpen,
   config = adBlueMediaConfig,
 }: AdBlueMediaOfferCardProps) {
   const titleId = useId();
+  const actionUrl = safeHttpUrl(offer.actionUrl);
   const { copy } = config;
 
   return (
@@ -42,59 +44,64 @@ export function AdBlueMediaOfferCard({
       data-selected={selected ? 'true' : 'false'}
       data-completed={completed ? 'true' : 'false'}
     >
-      <div className="adn-offer__top">
-        <span className="adn-offer__media adn-offer__media--fallback" aria-hidden="true">
-          <Icon name={completed ? 'checkCircle' : 'gift'} size={18} />
-        </span>
-        {typeof index === 'number' && (
-          <span className="adn-offer__index" aria-hidden="true">
-            {String(index).padStart(2, '0')}
-          </span>
-        )}
-      </div>
+      <span className="adn-offer__media" aria-hidden="true">
+        <Icon name={completed ? 'checkCircle' : 'gift'} size={16} />
+      </span>
 
-      <div className="adn-offer__heading">
-        <h4 className="adn-offer__title" id={titleId}>
-          {offer.title}
-        </h4>
-        {completed ? (
-          <span className="adn-offer__badge adn-offer__badge--completed">
-            <Icon name="checkCircle" size={11} />
-            {copy.completedBadge}
-          </span>
-        ) : (
-          selected && (
-            <span className="adn-offer__badge">
+      <div className="adn-offer__body">
+        <div className="adn-offer__heading">
+          <h4 className="adn-offer__title" id={titleId}>
+            {offer.title}
+          </h4>
+          {selected && !completed && (
+            <span className="adn-offer__selected-mark" aria-hidden="true">
               <Icon name="check" size={11} />
-              {copy.selectedBadge}
             </span>
-          )
-        )}
+          )}
+        </div>
+        {offer.description && <p className="adn-offer__description">{offer.description}</p>}
       </div>
 
-      {offer.description && <p className="adn-offer__description">{offer.description}</p>}
-
-      {completed ? (
-        <span className="adn-offer__state adn-offer__state--completed">
-          <Icon name="checkCircle" size={14} />
-          {copy.completedBadge}
-        </span>
-      ) : selected ? (
-        <span className="adn-offer__state adn-offer__state--selected">
-          <Icon name="check" size={14} />
-          {copy.selectedBadge}
-        </span>
-      ) : (
-        <button
-          type="button"
-          className="adn-offer__action"
-          onClick={() => onSelect(offer)}
-          aria-label={`${copy.selectLabel}: ${offer.title}`}
-        >
-          <span>{copy.selectLabel}</span>
-          <Icon name="arrowRight" size={14} />
-        </button>
-      )}
+      <div className="adn-offer__tail">
+        {completed ? (
+          <span className="adn-offer__done">
+            <Icon name="checkCircle" size={13} />
+            <span>{copy.completedBadge}</span>
+          </span>
+        ) : selected ? (
+          actionUrl ? (
+            <a
+              className="adn-offer__open"
+              href={actionUrl}
+              target="_blank"
+              rel="noopener noreferrer sponsored"
+              onClick={() => onOpen?.(offer)}
+              aria-label={`${copy.openOfferLabel}: ${offer.title}`}
+            >
+              <span>{copy.openAction}</span>
+              <Icon name="external" size={12} />
+            </a>
+          ) : (
+            <button
+              type="button"
+              className="adn-offer__action adn-offer__action--disabled"
+              disabled
+              aria-label={copy.actionUnavailable}
+            >
+              {copy.unavailableAction}
+            </button>
+          )
+        ) : (
+          <button
+            type="button"
+            className="adn-offer__action"
+            onClick={() => onSelect(offer)}
+            aria-label={`${copy.selectLabel}: ${offer.title}`}
+          >
+            <span>{copy.selectAction}</span>
+          </button>
+        )}
+      </div>
     </article>
   );
 }

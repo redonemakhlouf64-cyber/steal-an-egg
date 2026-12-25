@@ -68,21 +68,15 @@ export interface ClaimPopupConfig {
   verification: {
     claimVerb: string;
     joinVerb: string;
-    lockerTitle: string;
-    waitingReward: string;
-    waitingServer: string;
-    progressLabel: string;
-    progressAccount: string;
-    progressOffer: string;
-    progressUnlock: string;
     description: string;
-    stepsLabel: string;
     usernameTitle: string;
     pendingTitle: string;
     usernameDetail: (username: string) => string;
     pendingDetail: string;
     backLabel: string;
     disclaimer: string;
+    /** Short privacy line shown in the compact locker footer. */
+    lockerPrivacy: string;
   };
   closeLabel: string;
 }
@@ -151,22 +145,15 @@ export const claimPopupConfig: ClaimPopupConfig = {
   verification: {
     claimVerb: 'Claiming',
     joinVerb: 'Joining',
-    lockerTitle: 'Unlock Your Reward',
-    waitingReward: 'Your reward is waiting!',
-    waitingServer: 'Your private server is waiting!',
-    progressLabel: 'Claim progress',
-    progressAccount: 'Roblox account confirmed',
-    progressOffer: 'Complete an offer below',
-    progressUnlock: 'Completion confirmed by the provider',
     description:
       'Your public Roblox profile is confirmed. Choose an eligible offer below and complete it; AdBlueMedia must confirm completion before this step unlocks.',
-    stepsLabel: 'Claim progress',
     usernameTitle: 'Username entered',
     pendingTitle: 'AdBlueMedia verification',
     usernameDetail: (username) => `Entered as ${username}`,
     pendingDetail: 'No offers loaded · nothing unlocked or delivered',
     backLabel: 'Change username',
     disclaimer: 'No password, PIN or verification code is requested.',
+    lockerPrivacy: 'Never share your Roblox password.',
   },
   closeLabel: 'Close claim popup',
 };

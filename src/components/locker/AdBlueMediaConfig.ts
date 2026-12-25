@@ -68,25 +68,17 @@ export interface AdBlueMediaLayoutConfig {
 
 export interface AdBlueMediaCopy {
   regionLabel: string;
-  eyebrow: string;
   loadingTitle: string;
   loadingMessage: string;
   loadingStatus: string;
   offerListLabel: string;
-  stepsLabel: string;
-  stepAccount: string;
-  stepReward: string;
-  stepUnlock: string;
-  selectedLabel: string;
-  selectedBadge: string;
-  selectedEmpty: string;
-  selectedEmptyHint: string;
   selectLabel: string;
+  selectAction: string;
   openOfferLabel: string;
+  openAction: string;
   actionUnavailable: string;
+  unavailableAction: string;
   noOffers: string;
-  nextStep: string;
-  note: string;
   verificationIdleTitle: string;
   verificationCheckingTitle: string;
   verificationCompletedTitle: string;
@@ -150,37 +142,26 @@ export const adBlueMediaConfig: AdBlueMediaConfig = {
   },
   copy: {
     regionLabel: 'AdBlueMedia verification',
-    eyebrow: 'AdBlueMedia Content Locker',
-    loadingTitle: 'Loading eligible offers',
-    loadingMessage: 'Fetching current offers for this visit from AdBlueMedia.',
+    loadingTitle: 'Loading offers…',
+    loadingMessage: 'Fetching current offers for this visit.',
     loadingStatus: 'Loading AdBlueMedia offers',
-    offerListLabel: 'Choose an offer',
-    stepsLabel: 'Unlock progress',
-    stepAccount: 'Account',
-    stepReward: 'Reward',
-    stepUnlock: 'Unlock',
-    selectedLabel: 'Selected Offer',
-    selectedBadge: 'Selected',
-    selectedEmpty: 'No offer selected yet',
-    selectedEmptyHint: 'Choose one of the eligible offers below to unlock this step.',
+    offerListLabel: 'Eligible offers',
     selectLabel: 'Select Offer',
+    selectAction: 'Select',
     openOfferLabel: 'Open Offer',
+    openAction: 'Open',
     actionUnavailable: 'Offer link unavailable',
-    noOffers: 'No eligible AdBlueMedia offers are currently available. Please try again later.',
-    nextStep:
-      'Opens in a new tab. Complete the offer requirements there, then return here — completion is checked every 15 seconds.',
-    note: 'Only public Roblox profile details are attached to this session. Never enter a Roblox password, PIN, .ROBLOSECURITY cookie or verification code.',
-    verificationIdleTitle: 'Awaiting offer confirmation',
-    verificationCheckingTitle: 'Checking completion…',
-    verificationCompletedTitle: 'Unlock Success',
-    verificationFailedTitle: 'Completion not confirmed',
-    idleVerification:
-      'Select an offer and open it. Nothing is marked complete until AdBlueMedia confirms completion for this visit.',
-    awaitingVerification:
-      'Offer opened. Waiting for AdBlueMedia to confirm completion — keep this popup open while you finish.',
-    pendingVerification: 'AdBlueMedia has not confirmed completion yet. Verification is still pending.',
-    completedVerification: 'AdBlueMedia confirmed completion of the selected offer for this visit.',
-    failedVerification: 'AdBlueMedia did not confirm completion. Please review the offer requirements and try again.',
+    unavailableAction: 'Unavailable',
+    noOffers: 'No eligible AdBlueMedia offers are available right now. Please try again later.',
+    verificationIdleTitle: 'Awaiting offer',
+    verificationCheckingTitle: 'Checking completion',
+    verificationCompletedTitle: 'Completion confirmed',
+    verificationFailedTitle: 'Not confirmed',
+    idleVerification: 'Select an offer and open it to start completion checks.',
+    awaitingVerification: 'Offer opened. Waiting for AdBlueMedia to confirm completion.',
+    pendingVerification: 'AdBlueMedia has not confirmed completion yet.',
+    completedVerification: 'AdBlueMedia confirmed completion for this visit.',
+    failedVerification: 'AdBlueMedia did not confirm completion. Please review the offer requirements.',
     completedBadge: 'Completed',
     retryLabel: 'Try again',
     configurationMissingTitle: 'AdBlueMedia locker not configured',
@@ -188,7 +169,7 @@ export const adBlueMediaConfig: AdBlueMediaConfig = {
       'The server-side AdBlueMedia publisher settings are missing. No offers are loaded and nothing is marked complete.',
     unavailableTitle: 'AdBlueMedia is temporarily unavailable',
     unavailableMessage: 'Eligible offers could not be loaded right now. Nothing has been marked complete. Please try again.',
-    verificationMessage: 'AdBlueMedia verification could not be checked right now. Retrying automatically.',
+    verificationMessage: 'Verification could not be checked right now. Retrying automatically.',
     verificationUnavailableMessage:
       'Completion confirmation is not enabled yet because AdBlueMedia lead correlation has not been verified.',
     pollAgainMessage: 'Waiting for AdBlueMedia to confirm completion…',

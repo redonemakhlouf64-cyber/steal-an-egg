@@ -1,7 +1,8 @@
 /**
  * Browser journey QA for the deployed site (GitHub Actions + Playwright Chromium).
  *
- * Runs the real visitor flow on mobile (390x844) and desktop (1366x900):
+ * Runs the real visitor flow on mobile (360x800, 390x844, 430x932) and
+ * desktop (1366x900):
  *   landing -> CLAIM -> username popup (validation) -> real Roblox public
  *   profile lookup/review -> VERIFY -> AdBlueMedia Content Locker with real
  *   same-origin offers -> select an offer (without opening external links) ->
@@ -17,7 +18,9 @@ import { chromium } from 'playwright';
 
 const OUT = path.join('qa-artifacts', 'site-journey');
 const VIEWPORTS = [
-  { name: 'mobile', width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+  { name: 'mobile-360', width: 360, height: 800, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+  { name: 'mobile-390', width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+  { name: 'mobile-430', width: 430, height: 932, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   { name: 'desktop', width: 1366, height: 900, isMobile: false, hasTouch: false, deviceScaleFactor: 1 },
 ];
 
@@ -67,18 +70,76 @@ async function waitForLockerSettled(dialog) {
   );
 }
 
-async function summaryFitsDialog(dialog) {
-  return dialog.evaluate((el) => {
+async function lockerLayoutReport(dialog, viewport) {
+  return dialog.evaluate((el, vp) => {
     const box = el.getBoundingClientRect();
-    const chips = [...el.querySelectorAll('.claim-locker-summary > *')].map((chip) => {
-      const rect = chip.getBoundingClientRect();
-      return {
-        text: (chip.textContent ?? '').trim().slice(0, 60),
-        within: rect.left >= box.left - 1 && rect.right <= box.right + 1 && rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1,
-      };
-    });
-    return { ok: chips.length > 0 && chips.every((chip) => chip.within), chips };
-  });
+    const profile = el.querySelector('.locker-identity__profile');
+    const reward = el.querySelector('.locker-identity__reward');
+    const instruction = el.querySelector('.locker-instruction');
+    const cards = [...el.querySelectorAll('[data-component="AdBlueMediaOfferCard"]')];
+    const timer = el.querySelector('[data-component="AdBlueMediaVerification"]');
+    const footer = el.querySelector('.locker-footer');
+    const rect = (node) => (node ? node.getBoundingClientRect() : null);
+    const within = (r) =>
+      Boolean(r) &&
+      r.left >= box.left - 1 &&
+      r.right <= box.right + 1 &&
+      r.top >= box.top - 1 &&
+      r.bottom <= box.bottom + 1 &&
+      r.left >= -1 &&
+      r.right <= vp.width + 1 &&
+      r.top >= -1 &&
+      r.bottom <= vp.height + 1;
+    const profileBox = rect(profile);
+    const rewardBox = rect(reward);
+    const instructionBox = rect(instruction);
+    const timerBox = rect(timer);
+    const footerBox = rect(footer);
+    const cardBoxes = cards.map(rect);
+    const sideBySide =
+      Boolean(profileBox) &&
+      Boolean(rewardBox) &&
+      profileBox.right <= rewardBox.left + 1 &&
+      Math.abs(profileBox.top + profileBox.height / 2 - (rewardBox.top + rewardBox.height / 2)) < 14;
+    const cardHeights = cardBoxes.map((r) => Math.round(r.height * 10) / 10);
+    const lastCardBottom = cardBoxes.length > 0 ? cardBoxes[cardBoxes.length - 1].bottom : null;
+    const contentBottom = footerBox ? footerBox.bottom : timerBox ? timerBox.bottom : box.bottom;
+    return {
+      box: {
+        x: Math.round(box.x * 10) / 10,
+        y: Math.round(box.y * 10) / 10,
+        width: Math.round(box.width * 10) / 10,
+        height: Math.round(box.height * 10) / 10,
+        right: Math.round(box.right * 10) / 10,
+        bottom: Math.round(box.bottom * 10) / 10,
+      },
+      sideBySide,
+      instructionInside: within(instructionBox),
+      instructionText: (instruction?.textContent ?? '').trim(),
+      cardCount: cards.length,
+      cardHeights,
+      maxCardHeight: cardHeights.length > 0 ? Math.max(...cardHeights) : 0,
+      cardsInside: cardBoxes.length > 0 && cardBoxes.every(within),
+      timerInside: within(timerBox),
+      timerBelowCards:
+        Boolean(timerBox) &&
+        lastCardBottom !== null &&
+        timerBox.top >= lastCardBottom - 1 &&
+        timerBox.top - lastCardBottom <= 18,
+      timerHasSvg: Boolean(timer?.querySelector('svg')),
+      timerText: (timer?.textContent ?? '').trim(),
+      footerInside: within(footerBox),
+      fitsViewport:
+        box.left >= -1 && box.top >= -1 && box.right <= vp.width + 1 && box.bottom <= vp.height + 1,
+      contentWithinViewport: contentBottom <= vp.height + 1,
+      popupSmallerThanViewport:
+        box.width < vp.width && box.height <= vp.height * 0.851 && box.height < vp.height - 20,
+      popupWidthWithinTarget: Math.abs(box.width - Math.min(370, vp.width - 20)) <= 2,
+      scrollHeight: el.scrollHeight,
+      clientHeight: el.clientHeight,
+      scrollNeeded: el.scrollHeight > el.clientHeight + 1,
+    };
+  }, viewport);
 }
 
 async function runViewport(browser, siteUrl, viewport) {
@@ -228,34 +289,74 @@ async function runViewport(browser, siteUrl, viewport) {
   check(`[${label}] locker not rendered before VERIFY`, (await dialog.locator('[data-component="ContentLockerIntegration"]').count()) === 0);
   await shot('05-confirmation');
 
-  // ── 3. VERIFY → AdBlueMedia Content Locker stage over the landing ────────
+  // ── 3. VERIFY → compact single-screen Content Locker stage ──────────────
   await review.getByRole('button', { name: 'Verify', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
-  const lockerHeading = (await dialog.locator('#claim-dialog-title').innerText()).trim();
-  check(`[${label}] locker stage heading is Unlock Your Reward`, lower(lockerHeading) === 'unlock your reward', lockerHeading);
-  const lockerEyebrow = lower(await dialog.locator('.locker-heading__eyebrow').innerText());
-  check(`[${label}] locker eyebrow names the selected claim`, /claiming:? aurora gragon/.test(lockerEyebrow), lockerEyebrow);
-  const stepsText = lower(await dialog.locator('.locker-steps').innerText());
-  check(`[${label}] progress indicator shows Account, Reward and Unlock`, stepsText.includes('account') && stepsText.includes('reward') && stepsText.includes('unlock'), stepsText);
-  const showcase = dialog.locator('[data-component="RewardShowcase"]');
-  check(`[${label}] selected reward showcase visible at top`, await showcase.isVisible());
-  const showcaseText = lower(await showcase.innerText());
-  check(`[${label}] showcase shows actual selected reward name and waiting copy`, showcaseText.includes('aurora gragon') && showcaseText.includes('your reward is waiting!'), showcaseText);
-  const showcaseImg = showcase.locator('img');
-  check(`[${label}] showcase uses actual selected reward artwork`, (await showcaseImg.getAttribute('src')) === '/assets/images/aurora-gragon-320.webp', (await showcaseImg.getAttribute('src')) ?? 'missing');
-  check(`[${label}] showcase artwork loaded`, await imageLoaded(showcaseImg));
-  check(`[${label}] showcase renders animated layers`, (await showcase.locator('.reward-showcase__float').count()) === 1 && (await showcase.locator('.reward-showcase__art').count()) === 1 && (await showcase.locator('.reward-showcase__particle').count()) >= 4);
-  check(`[${label}] showcase tier is derived from selected reward tag`, (await showcase.getAttribute('data-tier')) === 'uncommon', (await showcase.getAttribute('data-tier')) ?? 'missing');
-  check(`[${label}] showcase does not claim delivery`, !/delivered|added to your account|sent to roblox/i.test(showcaseText), showcaseText);
-  const lockerSummary = lower(await dialog.locator('.claim-locker-summary').innerText());
-  check(`[${label}] locker stage keeps username, user ID and selected item`, lockerSummary.includes('roblox') && lockerSummary.includes('id 1') && lockerSummary.includes('aurora gragon'), lockerSummary);
-  const lockerSummaryFit = await summaryFitsDialog(dialog);
-  check(`[${label}] locker summary chips stay inside the modal`, lockerSummaryFit.ok, JSON.stringify(lockerSummaryFit));
+  const lockerTitle = (await dialog.locator('#claim-dialog-title').innerText()).trim();
+  check(`[${label}] locker stage has accessible claim title`, lower(lockerTitle) === 'claim aurora gragon', lockerTitle);
+  const identity = dialog.locator('[data-component="LockerIdentityRow"]');
+  check(`[${label}] compact identity row visible at top`, await identity.isVisible());
+  const profileName = (await identity.locator('.locker-identity__profile .locker-identity__name').innerText()).trim();
+  const profileMeta = (await identity.locator('.locker-identity__profile .locker-identity__meta').innerText()).trim();
+  check(`[${label}] top-left shows real Roblox username`, lower(profileName) === 'roblox' && lower(profileMeta) === 'roblox', `${profileMeta}/${profileName}`);
+  const lockerAvatar = identity.locator('.locker-identity__profile img');
+  const lockerAvatarSrc = (await lockerAvatar.getAttribute('src')) ?? '';
+  check(`[${label}] top-left shows real Roblox avatar`, /^https:\/\/[^/]+\.rbxcdn\.com\//.test(lockerAvatarSrc), lockerAvatarSrc);
+  check(`[${label}] locker Roblox avatar loaded`, await imageLoaded(lockerAvatar));
+  const rewardName = (await identity.locator('.locker-identity__reward .locker-identity__name').innerText()).trim();
+  check(`[${label}] top-right shows the selected reward name`, lower(rewardName).includes('aurora gragon'), rewardName);
+  const lockerRewardImg = identity.locator('.locker-identity__reward .locker-identity__art img');
+  const lockerRewardSrc = (await lockerRewardImg.getAttribute('src')) ?? '';
+  check(`[${label}] top-right uses actual selected reward artwork`, lockerRewardSrc === '/assets/images/aurora-gragon-320.webp', lockerRewardSrc);
+  check(`[${label}] locker reward artwork loaded`, await imageLoaded(lockerRewardImg));
+  const artMotion = await dialog.evaluate((el) => {
+    const img = el.querySelector('.locker-identity__art img');
+    const floater = el.querySelector('.locker-identity__art-float');
+    const art = el.querySelector('.locker-identity__art');
+    if (!img || !floater || !art) return null;
+    const artBox = art.getBoundingClientRect();
+    return {
+      imgAnimation: getComputedStyle(img).animationName,
+      floatAnimation: getComputedStyle(floater).animationName,
+      width: Math.round(artBox.width),
+      height: Math.round(artBox.height),
+      imgSrc: img.getAttribute('src'),
+    };
+  });
+  check(
+    `[${label}] selected item uses subtle actual-artwork animation without layout growth`,
+    Boolean(artMotion) &&
+      artMotion.imgAnimation.includes('locker-art-pickup') &&
+      artMotion.floatAnimation.includes('locker-art-float') &&
+      artMotion.width === 38 &&
+      artMotion.height === 38 &&
+      artMotion.imgSrc === '/assets/images/aurora-gragon-320.webp',
+    JSON.stringify(artMotion),
+  );
+  const instructionText = (await dialog.locator('.locker-instruction').innerText()).trim();
+  check(
+    `[${label}] exact unlock sentence under the top row`,
+    instructionText === 'Complete one offer below to unlock your selected reward.',
+    instructionText,
+  );
+  const removedLegacy = await dialog.evaluate((el) => ({
+    showcase: el.querySelectorAll('[data-component="RewardShowcase"]').length,
+    progress: el.querySelectorAll('[data-component="LockerProgress"]').length,
+    summary: el.querySelectorAll('.claim-locker-summary').length,
+    selectedPanel: el.querySelectorAll('[data-component="AdBlueMediaSelectedOffer"]').length,
+    unlockHeading: [...el.querySelectorAll('h2')].filter((h) => /unlock your reward/i.test(h.textContent ?? '')).length,
+  }));
+  check(
+    `[${label}] old heading, progress, showcase, summary and selected panel removed`,
+    Object.values(removedLegacy).every((value) => value === 0),
+    JSON.stringify(removedLegacy),
+  );
+  check(`[${label}] landing remains visible behind locker modal`, await page.locator('main#main-content').isVisible());
+  check(`[${label}] h1 still mounted while locker open`, (await page.locator('h1').count()) === 1);
+
   const region = dialog.locator('[data-component="ContentLockerIntegration"]');
   check(`[${label}] AdBlueMedia integration region rendered inside locker modal`, (await region.count()) === 1);
   check(`[${label}] AdBlueMedia provider identified`, (await region.getAttribute('data-provider')) === 'adbluemedia');
-  check(`[${label}] landing remains visible behind locker modal`, await page.locator('main#main-content').isVisible());
-  check(`[${label}] h1 still mounted while locker open`, (await page.locator('h1').count()) === 1);
 
   await waitForLockerSettled(dialog);
   const regionState = await region.getAttribute('data-state');
@@ -272,14 +373,33 @@ async function runViewport(browser, siteUrl, viewport) {
       const description = (await firstCard.locator('.adn-offer__description').innerText().catch(() => '')).trim();
       check(`[${label}] offer data comes from provider (title present)`, title.length > 0, title);
       check(`[${label}] offer shows provider conversion text`, description.length > 0, description);
+      const cardIcons = await region.locator('[data-component="AdBlueMediaOfferCard"] .adn-offer__media svg').count();
+      check(`[${label}] every offer row has a small inline SVG icon`, cardIcons === offerCount, `icons=${cardIcons} offers=${offerCount}`);
+
+      const layout = await lockerLayoutReport(dialog, { width: viewport.width, height: viewport.height });
+      check(`[${label}] profile left and selected reward right sit side by side`, layout.sideBySide, JSON.stringify(layout));
+      check(`[${label}] unlock sentence stays inside the popup`, layout.instructionInside, JSON.stringify(layout));
+      check(`[${label}] all ${offerCount} real offers are visible simultaneously inside the popup`, layout.cardsInside, JSON.stringify(layout));
+      check(`[${label}] offer rows are compact (~2cm, <=84px tall)`, layout.maxCardHeight > 0 && layout.maxCardHeight <= 84, `heights=${layout.cardHeights.join(',')} max=${layout.maxCardHeight}`);
+      check(
+        `[${label}] verification timer is directly below the offers`,
+        layout.timerBelowCards && layout.timerInside && layout.timerHasSvg,
+        JSON.stringify({ timerBelow: layout.timerBelowCards, timerInside: layout.timerInside, svg: layout.timerHasSvg, timer: layout.timerText }),
+      );
+      check(`[${label}] real idle timer copy is shown`, /awaiting offer/i.test(layout.timerText) && /checks every 15s/i.test(layout.timerText), layout.timerText);
+      check(`[${label}] compact locker requires no internal scrolling`, !layout.scrollNeeded, JSON.stringify({ scrollHeight: layout.scrollHeight, clientHeight: layout.clientHeight }));
+      check(`[${label}] compact locker fits one mobile viewport with the landing visible`, layout.fitsViewport && layout.contentWithinViewport && layout.footerInside, JSON.stringify(layout));
+      check(`[${label}] popup does not cover the entire phone screen (<=85dvh, narrower than viewport)`, layout.popupSmallerThanViewport, JSON.stringify(layout.box));
+      check(`[${label}] popup width is ~340–370px`, layout.popupWidthWithinTarget, JSON.stringify(layout.box));
+      await page.waitForTimeout(150);
       await shot('06-locker-offers');
 
       await firstCard.getByRole('button', { name: /^Select Offer:/ }).click();
-      check(`[${label}] selecting an offer highlights it`, (await firstCard.getAttribute('data-selected')) === 'true' && (await firstCard.getAttribute('class'))?.includes('is-selected') === true);
-      const selectedPanel = region.locator('[data-component="AdBlueMediaSelectedOffer"]');
-      await selectedPanel.waitFor({ state: 'visible', timeout: 5000 });
-      check(`[${label}] selected offer panel shows provider title`, lower(await selectedPanel.innerText()).includes(lower(title)));
-      const openLink = region.getByRole('link', { name: /^Open Offer:/ });
+      check(`[${label}] selecting an offer highlights the same row`, (await firstCard.getAttribute('data-selected')) === 'true' && ((await firstCard.getAttribute('class')) ?? '').includes('is-selected'));
+      check(`[${label}] selected row shows a compact selection indicator`, (await firstCard.locator('.adn-offer__selected-mark').count()) === 1);
+      check(`[${label}] no separate selected-offer summary panel is added`, (await region.locator('[data-component="AdBlueMediaSelectedOffer"]').count()) === 0);
+      const openLink = firstCard.getByRole('link', { name: /^Open Offer:/ });
+      check(`[${label}] selected row exposes the real provider link inline`, (await openLink.count()) === 1, `count=${await openLink.count()}`);
       const href = (await openLink.getAttribute('href')) ?? '';
       check(`[${label}] selected offer exposes a real http(s) provider link`, /^https?:\/\//.test(href), href);
       check(`[${label}] provider link opens safely in a new tab`, (await openLink.getAttribute('target')) === '_blank' && ((await openLink.getAttribute('rel')) ?? '').includes('noopener'));
@@ -288,6 +408,13 @@ async function runViewport(browser, siteUrl, viewport) {
       check(`[${label}] no verification poll starts until an offer is actually opened`, verifyRequests.length === 0, `verifyRequests=${verifyRequests.length}`);
       const beforeOpenText = lower(await dialog.innerText());
       check(`[${label}] no fake success copy shown`, !/verified successfully|item added|delivered!|completed successfully|unlock success/i.test(beforeOpenText), beforeOpenText.slice(0, 180));
+      const selectedLayout = await lockerLayoutReport(dialog, { width: viewport.width, height: viewport.height });
+      check(
+        `[${label}] selection state keeps all offers and timer inside one viewport`,
+        selectedLayout.cardsInside && selectedLayout.timerBelowCards && !selectedLayout.scrollNeeded && selectedLayout.fitsViewport && selectedLayout.popupSmallerThanViewport,
+        JSON.stringify(selectedLayout),
+      );
+      await shot('07-locker-selected');
     }
   }
 
@@ -302,8 +429,11 @@ async function runViewport(browser, siteUrl, viewport) {
   const lockerOverflow = await noHorizontalOverflow(page, label);
   check(`[${label}] no horizontal overflow with locker open`, lockerOverflow.ok, JSON.stringify(lockerOverflow));
   const dialogOverflow = await dialog.evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
-  check(`[${label}] locker modal height stays within max-height`, dialogOverflow.clientHeight <= viewport.height, JSON.stringify(dialogOverflow));
-  await shot('07-locker-selected');
+  check(
+    `[${label}] locker modal content fits without vertical scroll`,
+    dialogOverflow.scrollHeight <= dialogOverflow.clientHeight + 1 && dialogOverflow.clientHeight <= Math.ceil(viewport.height * 0.851),
+    JSON.stringify({ dialogOverflow, viewportHeight: viewport.height }),
+  );
   await dialog.screenshot({ path: path.join(OUT, `${label}-07-locker-dialog.png`) });
 
   // Third-party isolation: only our origin and the official Roblox image CDN
@@ -361,12 +491,25 @@ async function runViewport(browser, siteUrl, viewport) {
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
   await waitForLockerSettled(dialog);
   const cardLockerRegion = dialog.locator('[data-component="ContentLockerIntegration"]');
-  const cardLockerText = lower(await dialog.locator('.claim-locker-summary').innerText());
-  check(`[${label}] card locker keeps card item and username`, cardLockerText.includes('titan zero') && cardLockerText.includes('builderman'));
-  const cardShowcase = dialog.locator('[data-component="RewardShowcase"]');
-  check(`[${label}] card locker showcase uses the card reward artwork`, (await cardShowcase.locator('img').getAttribute('src')) === '/assets/images/titan-zero-320.webp' && lower(await cardShowcase.innerText()).includes('titan zero'));
-  check(`[${label}] card locker showcase tier follows the card tag`, (await cardShowcase.getAttribute('data-tier')) === 'epic', (await cardShowcase.getAttribute('data-tier')) ?? 'missing');
+  const cardIdentity = dialog.locator('[data-component="LockerIdentityRow"]');
+  const cardIdentityUser = (await cardIdentity.locator('.locker-identity__profile .locker-identity__name').innerText()).trim();
+  const cardIdentityName = (await cardIdentity.locator('.locker-identity__reward .locker-identity__name').innerText()).trim();
+  check(`[${label}] card locker keeps card item and username in the compact top row`, lower(cardIdentityUser) === 'builderman' && lower(cardIdentityName).includes('titan zero'), `${cardIdentityUser}/${cardIdentityName}`);
+  const cardRewardImg = cardIdentity.locator('.locker-identity__reward .locker-identity__art img');
+  check(`[${label}] card locker uses the card reward artwork`, (await cardRewardImg.getAttribute('src')) === '/assets/images/titan-zero-320.webp' && (await imageLoaded(cardRewardImg)));
+  const cardAvatarSrc = (await cardIdentity.locator('.locker-identity__profile img').getAttribute('src')) ?? '';
+  check(`[${label}] card locker keeps the real Roblox avatar`, /^https:\/\/[^/]+\.rbxcdn\.com\//.test(cardAvatarSrc), cardAvatarSrc);
+  check(
+    `[${label}] card locker shows the exact unlock sentence`,
+    (await dialog.locator('.locker-instruction').innerText()).trim() === 'Complete one offer below to unlock your selected reward.',
+  );
   check(`[${label}] card locker loads real offers`, (await cardLockerRegion.getAttribute('data-state')) === 'ready' && (await cardLockerRegion.locator('[data-component="AdBlueMediaOfferCard"]').count()) > 0);
+  const cardLayout = await lockerLayoutReport(dialog, { width: viewport.width, height: viewport.height });
+  check(
+    `[${label}] card locker stays compact in one viewport with no scrolling`,
+    cardLayout.sideBySide && cardLayout.cardsInside && cardLayout.timerBelowCards && !cardLayout.scrollNeeded && cardLayout.fitsViewport && cardLayout.popupSmallerThanViewport,
+    JSON.stringify(cardLayout),
+  );
   // Close via backdrop click in the empty margin left of the dialog.
   await page.mouse.click(3, Math.floor(viewport.height / 2));
   await dialog.waitFor({ state: 'detached', timeout: 5000 });
@@ -401,11 +544,23 @@ async function runViewport(browser, siteUrl, viewport) {
   await review.getByRole('button', { name: 'Verify', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.claim-dialog')?.getAttribute('data-stage') === 'locker');
   await waitForLockerSettled(dialog);
-  const serverText = lower(await dialog.innerText());
-  check(`[${label}] server locker stage shows Joining + server`, /joining:? private server #1/.test(serverText));
-  const serverSummaryFit = await summaryFitsDialog(dialog);
-  check(`[${label}] server locker summary chips stay inside the modal`, serverSummaryFit.ok, JSON.stringify(serverSummaryFit));
-  check(`[${label}] server locker hosts AdBlueMedia region with real offers`, (await dialog.locator('[data-component="ContentLockerIntegration"]').getAttribute('data-state')) === 'ready' && (await dialog.locator('[data-component="AdBlueMediaOfferCard"]').count()) > 0);
+  const serverIdentity = dialog.locator('[data-component="LockerIdentityRow"]');
+  const serverIdentityUser = (await serverIdentity.locator('.locker-identity__profile .locker-identity__name').innerText()).trim();
+  const serverIdentityName = (await serverIdentity.locator('.locker-identity__reward .locker-identity__name').innerText()).trim();
+  check(`[${label}] server locker top row keeps Roblox profile and private server`, lower(serverIdentityUser) === 'roblox' && lower(serverIdentityName).includes('private server #1'), `${serverIdentityUser}/${serverIdentityName}`);
+  check(`[${label}] server locker uses the server fallback icon, not fake artwork`, (await serverIdentity.locator('.locker-identity__reward .locker-identity__art img').count()) === 0 && (await serverIdentity.locator('.locker-identity__reward .locker-identity__art-fallback svg').count()) === 1);
+  check(
+    `[${label}] server locker shows the exact private-server sentence`,
+    (await dialog.locator('.locker-instruction').innerText()).trim() === 'Complete one offer below to unlock your selected private server.',
+  );
+  const serverRegion = dialog.locator('[data-component="ContentLockerIntegration"]');
+  check(`[${label}] server locker hosts AdBlueMedia region with real offers`, (await serverRegion.getAttribute('data-state')) === 'ready' && (await serverRegion.locator('[data-component="AdBlueMediaOfferCard"]').count()) > 0);
+  const serverLayout = await lockerLayoutReport(dialog, { width: viewport.width, height: viewport.height });
+  check(
+    `[${label}] server locker stays compact in one viewport with no scrolling`,
+    serverLayout.sideBySide && serverLayout.cardsInside && serverLayout.timerBelowCards && !serverLayout.scrollNeeded && serverLayout.fitsViewport && serverLayout.popupSmallerThanViewport,
+    JSON.stringify(serverLayout),
+  );
   await shot('09-server-locker');
   await dialog.getByRole('button', { name: 'Change username' }).click();
   check(`[${label}] Change username returns to input with value preserved`, (await dialog.getAttribute('data-stage')) === 'username' && (await page.locator('#claim-username').inputValue()) === 'Roblox');

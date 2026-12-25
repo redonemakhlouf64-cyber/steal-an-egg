@@ -32,4 +32,4 @@ export {
   type UsernameValidation,
   type UsernameValidationConfig,
 } from './claimPopupConfig';
-export { RewardShowcase, rewardTierFor, type RewardShowcaseProps, type RewardTier } from './RewardShowcase';
+export { LockerIdentityRow, type LockerIdentityRowProps } from './LockerIdentityRow';

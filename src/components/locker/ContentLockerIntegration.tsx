@@ -13,7 +13,6 @@ import {
   type AdBlueMediaVerificationState,
 } from './AdBlueMediaConfig';
 import { AdBlueMediaLocker } from './AdBlueMediaLocker';
-import { RewardShowcase } from './RewardShowcase';
 import { Icon } from '../ui/Icon';
 
 export interface ContentLockerContext {
@@ -134,6 +133,9 @@ export function ContentLockerIntegration({
   const [verification, setVerification] = useState<AdBlueMediaVerificationState>('idle');
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [isPolling, setIsPolling] = useState(false);
+  /** Timestamp of the next real backend poll, or null while checking now / idle. */
+  const [nextCheckAt, setNextCheckAt] = useState<number | null>(null);
+  const [secondsToNextCheck, setSecondsToNextCheck] = useState<number | null>(null);
 
   const username = context.username;
   const robloxUserId = context.robloxUserId;
@@ -153,6 +155,8 @@ export function ContentLockerIntegration({
     setVerification('idle');
     setVerificationMessage(null);
     setIsPolling(false);
+    setNextCheckAt(null);
+    setSecondsToNextCheck(null);
 
     if (!username || !robloxUserId || !selectionId) {
       setLoadFailure({
@@ -197,6 +201,20 @@ export function ContentLockerIntegration({
     [offers, selectedOfferId],
   );
 
+  // Real per-second countdown to the next scheduled verification poll.
+  useEffect(() => {
+    if (nextCheckAt === null) {
+      setSecondsToNextCheck(null);
+      return;
+    }
+    const update = () => {
+      setSecondsToNextCheck(Math.max(0, Math.ceil((nextCheckAt - Date.now()) / 1000)));
+    };
+    update();
+    const interval = window.setInterval(update, 250);
+    return () => window.clearInterval(interval);
+  }, [nextCheckAt]);
+
   // Poll the backend only after the visitor has opened an offer link.
   useEffect(() => {
     if (!isPolling || !selectedOffer || !sessionToken || !expiresAt) return;
@@ -207,6 +225,7 @@ export function ContentLockerIntegration({
 
     const schedule = (delayMs: number) => {
       if (cancelled) return;
+      setNextCheckAt(Date.now() + delayMs);
       timer = window.setTimeout(() => {
         void run();
       }, delayMs);
@@ -214,6 +233,7 @@ export function ContentLockerIntegration({
 
     async function run(): Promise<void> {
       if (cancelled || !selectedOffer || !sessionToken || !expiresAt) return;
+      setNextCheckAt(null);
       if (Date.parse(expiresAt) <= Date.now()) {
         setVerification('failed');
         setVerificationMessage(copy.sessionExpiredMessage);
@@ -236,6 +256,7 @@ export function ContentLockerIntegration({
           setVerification('completed');
           setVerificationMessage(null);
           setIsPolling(false);
+          setNextCheckAt(null);
           return;
         }
         setVerification('awaiting_completion');
@@ -248,12 +269,14 @@ export function ContentLockerIntegration({
             setVerification('failed');
             setVerificationMessage(copy.sessionExpiredMessage);
             setIsPolling(false);
+            setNextCheckAt(null);
             return;
           }
           if (error.code === 'configuration_missing' || error.code === 'verification_unavailable') {
             setVerification('failed');
             setVerificationMessage(copy.verificationUnavailableMessage);
             setIsPolling(false);
+            setNextCheckAt(null);
             return;
           }
           if (error.code === 'rate_limited') {
@@ -295,6 +318,7 @@ export function ContentLockerIntegration({
 
   function handleSelectOffer(offer: AdBlueMediaOffer): void {
     setIsPolling(false);
+    setNextCheckAt(null);
     setSelectedOfferId(offer.id);
     setVerification(completedOfferIds.has(offer.id) ? 'completed' : 'idle');
     setVerificationMessage(null);
@@ -305,10 +329,9 @@ export function ContentLockerIntegration({
     setSelectedOfferId(offer.id);
     setVerification('awaiting_completion');
     setVerificationMessage(null);
+    setNextCheckAt(null);
     setIsPolling(true);
   }
-
-  const unlockComplete = loadState === 'ready' && verification === 'completed';
 
   return (
     <section
@@ -321,42 +344,6 @@ export function ContentLockerIntegration({
       data-context={context.kind}
       data-roblox-user-id={context.robloxUserId}
     >
-      <div className="locker-progress" data-component="LockerProgress">
-        <ol className="locker-steps" aria-label={copy.stepsLabel}>
-          <li className="locker-step is-done" data-step="account">
-            <span className="locker-step__marker" aria-hidden="true">
-              <Icon name="check" size={14} />
-            </span>
-            <span className="locker-step__label">{copy.stepAccount}</span>
-          </li>
-          <li className="locker-step is-done" data-step="reward">
-            <span className="locker-step__marker" aria-hidden="true">
-              <Icon name="check" size={14} />
-            </span>
-            <span className="locker-step__label">{copy.stepReward}</span>
-          </li>
-          <li
-            className={`locker-step${unlockComplete ? ' is-done' : ' is-current'}`}
-            data-step="unlock"
-            aria-current={unlockComplete ? undefined : 'step'}
-          >
-            <span className="locker-step__marker" aria-hidden="true">
-              <Icon name={unlockComplete ? 'check' : 'lock'} size={14} />
-            </span>
-            <span className="locker-step__label">{copy.stepUnlock}</span>
-          </li>
-        </ol>
-      </div>
-
-      <RewardShowcase
-        kind={context.kind}
-        name={context.name}
-        selectionId={context.selectionId}
-        image={context.image}
-        tag={context.tag}
-        detail={context.detail}
-      />
-
       {loadState === 'loading' && (
         <div
           className="adn-locker adn-locker--loading"
@@ -377,7 +364,6 @@ export function ContentLockerIntegration({
               <span className="adn-loading__card" key={index}>
                 <span className="adn-loading__line adn-loading__line--title" />
                 <span className="adn-loading__line" />
-                <span className="adn-loading__line adn-loading__line--short" />
                 <span className="adn-loading__button" />
               </span>
             ))}
@@ -418,6 +404,7 @@ export function ContentLockerIntegration({
           selectedOfferId={selectedOfferId}
           completedOfferIds={completedOfferIds}
           verification={verification}
+          secondsToNextCheck={secondsToNextCheck}
           verificationMessage={verificationMessage}
           onSelectOffer={handleSelectOffer}
           onOpenOffer={handleOpenOffer}

@@ -5,9 +5,8 @@ import {
   AdBlueMediaLocker,
   AdBlueMediaVerification,
   ContentLockerIntegration,
-  RewardShowcase,
+  LockerIdentityRow,
   adBlueMediaConfig,
-  rewardTierFor,
   getAdBlueMediaIntegrationState,
   isUsernameValid,
   safeHttpUrl,
@@ -90,7 +89,7 @@ describe('AdBlueMedia configuration', () => {
 });
 
 describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
-  it('shows a loading state, hides third-party markup and renders only four real provider offers', async () => {
+  it('shows a compact loading state, hides third-party markup and renders only four real provider offers', async () => {
     let resolveOffers!: (response: Response) => void;
     const pending = new Promise<Response>((resolve) => {
       resolveOffers = resolve;
@@ -103,9 +102,9 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
     expect(region).toHaveAttribute('data-provider', 'adbluemedia');
     expect(region).toHaveAttribute('data-state', 'loading');
     expect(region).toHaveAttribute('data-component', 'ContentLockerIntegration');
-    expect(within(region).getByRole('status')).toHaveTextContent('Loading eligible offers');
-    expect(screen.getByText('Loading eligible offers')).toBeInTheDocument();
-    expect(screen.getByText('Fetching current offers for this visit from AdBlueMedia.')).toBeInTheDocument();
+    expect(within(region).getByRole('status')).toHaveTextContent('Loading offers…');
+    expect(screen.getByText('Loading offers…')).toBeInTheDocument();
+    expect(screen.getByText('Fetching current offers for this visit.')).toBeInTheDocument();
     expect(container.querySelectorAll('.adn-loading__card')).toHaveLength(4);
     expect(container.querySelector('script, iframe, form')).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -128,10 +127,15 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
     }
     expect(within(region).queryByText('Provider Offer 5')).not.toBeInTheDocument();
     expect(within(region).queryByText('Provider Offer 6')).not.toBeInTheDocument();
-    expect(within(region).getByRole('status')).toHaveAttribute('data-state', 'idle');
-    expect(within(region).getByRole('status')).toHaveTextContent(
-      'Nothing is marked complete until AdBlueMedia confirms completion for this visit.',
-    );
+    const status = within(region).getByRole('status');
+    expect(status).toHaveAttribute('data-state', 'idle');
+    expect(status).toHaveTextContent('Awaiting offer');
+    expect(status).toHaveTextContent('Checks every 15s');
+    expect(status).toHaveTextContent('Select an offer and open it to start completion checks.');
+    // Compact locker: no old progress stepper, showcase or selected-offer panel.
+    expect(region.querySelector('[data-component="LockerProgress"]')).toBeNull();
+    expect(region.querySelector('[data-component="RewardShowcase"]')).toBeNull();
+    expect(region.querySelector('[data-component="AdBlueMediaSelectedOffer"]')).toBeNull();
   });
 
   it('shows an honest empty state when the provider returns no eligible offers', async () => {
@@ -145,7 +149,7 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
     render(<ContentLockerIntegration context={context} />);
     const region = screen.getByRole('region', { name: 'AdBlueMedia verification' });
     expect(
-      await within(region).findByText('No eligible AdBlueMedia offers are currently available. Please try again later.'),
+      await within(region).findByText('No eligible AdBlueMedia offers are available right now. Please try again later.'),
     ).toBeInTheDocument();
     expect(within(region).queryByRole('article')).not.toBeInTheDocument();
     expect(within(region).queryByRole('status')).not.toBeInTheDocument();
@@ -217,6 +221,8 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
           if (verifyCalls === 1) {
             return jsonResponse({ ok: true, status: 'pending', offerId: 'of_fixture_1', confirmedAt: null });
           }
+          // Hold the confirming response briefly so the pending UI can be observed.
+          await new Promise((resolve) => setTimeout(resolve, 120));
           return jsonResponse({
             ok: true,
             status: 'completed',
@@ -234,12 +240,19 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
 
     const offerArticles = within(region).getAllByRole('article');
     expect(offerArticles[0]).toHaveAttribute('data-completed', 'false');
-    expect(within(region).getByRole('status')).toHaveTextContent('Nothing is marked complete');
+    expect(within(region).getByRole('status')).toHaveTextContent('Awaiting offer');
+    // Exact sentence is rendered by the dialog header, not duplicated in the locker.
+    expect(within(region).queryByText(/Complete one offer below/)).not.toBeInTheDocument();
 
-    await userEvent.setup().click(within(offerArticles[0]).getByRole('button', { name: 'Select Offer: Provider Offer 1' }));
-    const openLink = within(region).getByRole('link', { name: 'Open Offer: Provider Offer 1' });
+    await userEvent
+      .setup()
+      .click(within(offerArticles[0]).getByRole('button', { name: 'Select Offer: Provider Offer 1' }));
+    // Selection stays inside the same row: highlight + inline Open link, no separate summary panel.
+    expect(offerArticles[0]).toHaveClass('is-selected');
+    expect(within(region).queryByText('Selected Offer')).not.toBeInTheDocument();
+    const openLink = within(offerArticles[0]).getByRole('link', { name: 'Open Offer: Provider Offer 1' });
     expect(openLink).toHaveAttribute('href', 'https://offers.example.test/click/1');
-    expect(within(offerArticles[0]).getAllByText('Selected')[0]).toBeInTheDocument();
+    expect(offerArticles[0].querySelector('.adn-offer__selected-mark')).toBeInTheDocument();
 
     // Opening the offer starts real checks; the first pending response must not unlock.
     fireEvent.click(openLink);
@@ -249,14 +262,18 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
       offerToken: `offer-token-1-${'t'.repeat(24)}`,
     });
     await waitFor(() =>
-      expect(within(region).getByRole('status')).toHaveTextContent('Offer opened. Waiting for AdBlueMedia to confirm completion'),
+      expect(within(region).getByRole('status')).toHaveTextContent(
+        'Offer opened. Waiting for AdBlueMedia to confirm completion.',
+      ),
     );
+    expect(within(region).getByRole('status')).toHaveAttribute('data-state', 'awaiting_completion');
     expect(within(region).getByRole('article', { name: 'Provider Offer 1' })).toHaveAttribute('data-completed', 'false');
 
     await waitFor(() => expect(verifyCalls).toBe(2), { timeout: 1500 });
     await waitFor(() => expect(within(region).getByRole('status')).toHaveAttribute('data-state', 'completed'));
+    expect(within(region).getByRole('status')).toHaveTextContent('Completion confirmed');
     expect(within(region).getByRole('status')).toHaveTextContent(
-      'AdBlueMedia confirmed completion of the selected offer for this visit.',
+      'AdBlueMedia confirmed completion for this visit.',
     );
     expect(within(region).getByRole('article', { name: 'Provider Offer 1' })).toHaveAttribute('data-completed', 'true');
     expect(within(region).getAllByText('Completed').length).toBeGreaterThan(0);
@@ -264,6 +281,42 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
     // Polling stops after confirmed completion.
     await new Promise((resolve) => setTimeout(resolve, 80));
     expect(verifyCalls).toBe(2);
+  });
+
+  it('shows a real countdown to the next scheduled backend poll, never a fake timer', async () => {
+    const verifyCalls = { count: 0 };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input);
+        if (url === '/api/adbluemedia/offers') return jsonResponse(makeOffersResponse(1));
+        if (url === '/api/adbluemedia/verify') {
+          verifyCalls.count += 1;
+          return jsonResponse({ ok: true, status: 'pending', offerId: 'of_fixture_1', confirmedAt: null });
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      }),
+    );
+    const slowPollConfig: AdBlueMediaConfig = {
+      ...adBlueMediaConfig,
+      officialDocumentation: { ...adBlueMediaConfig.officialDocumentation, verificationPollIntervalMs: 600 },
+    };
+
+    render(<ContentLockerIntegration context={context} config={slowPollConfig} />);
+    const region = screen.getByRole('region', { name: 'AdBlueMedia verification' });
+    await waitFor(() => expect(region).toHaveAttribute('data-state', 'ready'));
+    await userEvent.setup().click(within(region).getByRole('button', { name: 'Select Offer: Provider Offer 1' }));
+    fireEvent.click(within(region).getByRole('link', { name: 'Open Offer: Provider Offer 1' }));
+
+    await waitFor(() => expect(verifyCalls.count).toBe(1));
+    await waitFor(() => {
+      const status = within(region).getByRole('status');
+      expect(status).toHaveAttribute('data-state', 'awaiting_completion');
+      expect(status).toHaveTextContent('Checking completion');
+      expect(status).toHaveTextContent('Next check in 1s');
+      expect(status).toHaveAttribute('data-next-check');
+    });
+    await waitFor(() => expect(verifyCalls.count).toBeGreaterThanOrEqual(2), { timeout: 1800 });
   });
 
   it('never reports completion when lead correlation is not yet confirmed by the server', async () => {
@@ -296,9 +349,10 @@ describe('ContentLockerIntegration / AdBlueMedia real offer flow', () => {
     fireEvent.click(within(region).getByRole('link', { name: 'Open Offer: Provider Offer 1' }));
 
     await waitFor(() => expect(within(region).getByRole('status')).toHaveAttribute('data-state', 'failed'));
-    expect(within(region).getByRole('status')).toHaveTextContent(
-      'Completion confirmation is not enabled yet because AdBlueMedia lead correlation has not been verified.',
-    );
+    const status = within(region).getByRole('status');
+    expect(status).toHaveTextContent('Not confirmed');
+    expect(status).toHaveTextContent('Verification unavailable');
+    expect(status).toHaveTextContent('Completion confirmation is not enabled yet');
     expect(within(region).getByRole('article', { name: 'Provider Offer 1' })).toHaveAttribute('data-completed', 'false');
     expect(within(region).queryByText('Completed')).not.toBeInTheDocument();
   });
@@ -332,28 +386,39 @@ describe('AdBlueMedia presentational pieces', () => {
     );
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Offer link unavailable' })).toBeDisabled();
+    expect(screen.getByText('Unavailable')).toBeInTheDocument();
   });
 
-  it('renders status strictly from the supplied verification state', () => {
+  it('renders one compact timer line strictly from the supplied verification state', () => {
     const { rerender } = render(<AdBlueMediaVerification state="idle" />);
     const status = () => screen.getByRole('status');
     expect(status()).toHaveAttribute('data-state', 'idle');
-    expect(status()).toHaveTextContent('Nothing is marked complete until AdBlueMedia confirms completion');
+    expect(status()).toHaveTextContent('Awaiting offer');
+    expect(status()).toHaveTextContent('Checks every 15s');
+    expect(status()).toHaveTextContent('Select an offer and open it to start completion checks.');
+    expect(status().querySelector('svg')).toBeInTheDocument();
 
-    rerender(<AdBlueMediaVerification state="awaiting_completion" offerTitle="Provider Offer 2" />);
+    rerender(<AdBlueMediaVerification state="awaiting_completion" secondsToNextCheck={12} />);
     expect(status()).toHaveAttribute('data-state', 'awaiting_completion');
-    expect(status()).toHaveTextContent('Provider Offer 2');
-    expect(status()).toHaveTextContent(/Waiting for AdBlueMedia to confirm completion/);
+    expect(status()).toHaveTextContent('Checking completion');
+    expect(status()).toHaveTextContent('Next check in 12s');
+    expect(status()).toHaveTextContent('Offer opened. Waiting for AdBlueMedia to confirm completion.');
 
-    rerender(<AdBlueMediaVerification state="pending" />);
-    expect(status()).toHaveTextContent('AdBlueMedia has not confirmed completion yet. Verification is still pending.');
+    rerender(<AdBlueMediaVerification state="pending" secondsToNextCheck={3} />);
+    expect(status()).toHaveTextContent('Checking completion');
+    expect(status()).toHaveTextContent('Next check in 3s');
+    expect(status()).toHaveTextContent('AdBlueMedia has not confirmed completion yet.');
 
-    rerender(<AdBlueMediaVerification state="failed" />);
-    expect(status()).toHaveTextContent(/did not confirm completion/);
+    rerender(<AdBlueMediaVerification state="failed" message="Lead correlation is not verified." />);
+    expect(status()).toHaveTextContent('Not confirmed');
+    expect(status()).toHaveTextContent('Verification unavailable');
+    expect(status()).toHaveTextContent('Lead correlation is not verified.');
 
-    rerender(<AdBlueMediaVerification state="completed" offerTitle="Provider Offer 2" />);
+    rerender(<AdBlueMediaVerification state="completed" />);
     expect(status()).toHaveAttribute('data-state', 'completed');
-    expect(status()).toHaveTextContent('AdBlueMedia confirmed completion of the selected offer for this visit.');
+    expect(status()).toHaveTextContent('Completion confirmed');
+    expect(status()).toHaveTextContent('Verified by provider');
+    expect(status()).toHaveTextContent('AdBlueMedia confirmed completion for this visit.');
   });
 
   it('keeps the Roblox fixture helper and profile fixture consistent', () => {
@@ -361,76 +426,48 @@ describe('AdBlueMedia presentational pieces', () => {
   });
 });
 
-describe('RewardShowcase', () => {
-  it('presents the exact selected reward artwork, tag, category and waiting copy', () => {
-    render(
-      <RewardShowcase
+describe('LockerIdentityRow', () => {
+  it('shows the real Roblox profile on the left and selected reward artwork/name on the right', () => {
+    const { container } = render(
+      <LockerIdentityRow
         kind="reward"
         name="PUMPKIN GOLEM"
-        selectionId="pumpkin-golem"
         image="/assets/images/pumpkin-golem-320.webp"
-        tag="SPECIAL"
-        detail="Pets"
+        username="Roblox"
+        avatarUrl="https://tr.rbxcdn.com/180DAY-abc123/150x150/Png"
       />,
     );
-    const showcase = screen.getByRole('region', { name: 'Selected Reward: PUMPKIN GOLEM' });
-    expect(showcase).toHaveAttribute('data-component', 'RewardShowcase');
-    expect(showcase).toHaveAttribute('data-tier', 'epic');
-    expect(showcase).toHaveTextContent('Selected Reward');
-    expect(showcase).toHaveTextContent('PUMPKIN GOLEM');
-    expect(showcase).toHaveTextContent('SPECIAL');
-    expect(showcase).toHaveTextContent('Pets');
-    expect(showcase).toHaveTextContent('Your reward is waiting!');
-    expect(showcase).toHaveTextContent('Complete an offer below to unlock it.');
-    expect(within(showcase).getByRole('img', { name: 'PUMPKIN GOLEM artwork' })).toHaveAttribute(
+    const row = container.querySelector('[data-component="LockerIdentityRow"]') as HTMLElement;
+    expect(row).toHaveAttribute('data-kind', 'reward');
+    const profile = row.querySelector('.locker-identity__profile') as HTMLElement;
+    const reward = row.querySelector('.locker-identity__reward') as HTMLElement;
+    expect(within(profile).getByText('Roblox', { selector: '.locker-identity__meta' })).toBeInTheDocument();
+    expect(within(profile).getByText('Roblox', { selector: '.locker-identity__name' })).toBeInTheDocument();
+    expect(profile.querySelector('.locker-identity__avatar img')).toHaveAttribute(
+      'src',
+      'https://tr.rbxcdn.com/180DAY-abc123/150x150/Png',
+    );
+    expect(reward).toHaveAttribute('aria-label', 'Selected reward: PUMPKIN GOLEM');
+    expect(within(reward).getByText('PUMPKIN GOLEM')).toBeInTheDocument();
+    const art = reward.querySelector('.locker-identity__art');
+    expect(art?.querySelector('.locker-identity__art-float img')).toHaveAttribute(
       'src',
       '/assets/images/pumpkin-golem-320.webp',
     );
-    expect(showcase.querySelectorAll('.reward-showcase__particle').length).toBeGreaterThanOrEqual(4);
-    expect(showcase).not.toHaveTextContent(/delivered|granted|added to your account/i);
+    // No old oversized showcase, progress or delivery claims.
+    expect(row).not.toHaveTextContent(/waiting|delivered|granted|unlock/i);
+    expect(container.querySelector('[data-component="LockerProgress"], [data-component="RewardShowcase"]')).toBeNull();
   });
 
-  it('renders a different selected reward and a server fallback from the same component', () => {
-    const { rerender } = render(
-      <RewardShowcase
-        kind="reward"
-        name="TITAN ZERO"
-        selectionId="titan-zero"
-        image="/assets/images/titan-zero-320.webp"
-        tag="HOT"
-        detail="Pets"
-      />,
+  it('renders the selected server fallback without inventing artwork when no image exists', () => {
+    const { container } = render(
+      <LockerIdentityRow kind="server" name="Private Server #1" image={null} username="Roblox" avatarUrl={null} />,
     );
-    let showcase = screen.getByRole('region', { name: 'Selected Reward: TITAN ZERO' });
-    expect(showcase).toHaveAttribute('data-tier', 'epic');
-    expect(within(showcase).getByRole('img')).toHaveAttribute('src', '/assets/images/titan-zero-320.webp');
-
-    rerender(
-      <RewardShowcase
-        kind="server"
-        name="Private Server #1"
-        selectionId="2e9a-4f2b"
-        image={null}
-        detail="Server ID: 2e9a-4f2b · 0 of 1 people max"
-      />,
-    );
-    showcase = screen.getByRole('region', { name: 'Selected Server: Private Server #1' });
-    expect(showcase).toHaveAttribute('data-kind', 'server');
-    expect(showcase).toHaveAttribute('data-tier', 'server');
-    expect(showcase).toHaveTextContent('Your private server is waiting!');
-    expect(showcase).toHaveTextContent('2e9a-4f2b');
-    expect(within(showcase).queryByRole('img')).not.toBeInTheDocument();
-  });
-
-  it('derives visual tiers only from the existing reward tag', () => {
-    expect(rewardTierFor('MYTHIC')).toBe('mythic');
-    expect(rewardTierFor('ONLY 1 LEFT')).toBe('mythic');
-    expect(rewardTierFor('EXCLUSIVE')).toBe('legendary');
-    expect(rewardTierFor('LIMITED')).toBe('legendary');
-    expect(rewardTierFor('HOT')).toBe('epic');
-    expect(rewardTierFor('SPECIAL')).toBe('epic');
-    expect(rewardTierFor('NEW DROP')).toBe('uncommon');
-    expect(rewardTierFor(null)).toBe('standard');
-    expect(rewardTierFor('SPECIAL', 'server')).toBe('server');
+    const reward = container.querySelector('.locker-identity__reward') as HTMLElement;
+    expect(reward).toHaveAttribute('aria-label', 'Selected server: Private Server #1');
+    expect(within(reward).getByText('Private Server #1')).toBeInTheDocument();
+    expect(reward.querySelector('img')).toBeNull();
+    expect(reward.querySelector('.locker-identity__art-fallback svg')).toBeInTheDocument();
+    expect(container.querySelector('.locker-identity__avatar svg')).toBeInTheDocument();
   });
 });

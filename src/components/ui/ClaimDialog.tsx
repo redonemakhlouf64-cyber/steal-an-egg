@@ -14,7 +14,13 @@ import { createPortal } from 'react-dom';
 import { getCategory, type PrivateServer, type RewardItem } from '../../data/catalog';
 import { prefersReducedMotion } from '../../lib/a11y';
 import { lookupRobloxProfile, RobloxLookupError, type RobloxProfile } from '../../lib/roblox';
-import { ContentLockerIntegration, claimPopupConfig, isUsernameValid, validateUsername } from '../locker';
+import {
+  ContentLockerIntegration,
+  LockerIdentityRow,
+  claimPopupConfig,
+  isUsernameValid,
+  validateUsername,
+} from '../locker';
 import { Icon } from './Icon';
 
 export interface ClaimTarget {
@@ -212,7 +218,6 @@ function ClaimDialog({ target, isClosing, onClose }: ClaimDialogProps) {
   const lookupCopy = claimPopupConfig.lookup;
   const review = claimPopupConfig.review;
   const verification = claimPopupConfig.verification;
-  const verb = isReward ? verification.claimVerb : verification.joinVerb;
   const validPreview = error === '' && username.trim() !== '' && isUsernameValid(username);
   const titleId = 'claim-dialog-title';
   const descId = 'claim-dialog-desc';
@@ -514,45 +519,30 @@ function ClaimDialog({ target, isClosing, onClose }: ClaimDialogProps) {
         )}
 
         {stage === 'locker' && profile && (
-          <div className="claim-popup__stage claim-popup__stage--locker" ref={stageRef} tabIndex={-1}>
-            <div className="locker-heading">
-              <div className="locker-heading__copy">
-                <p className="claim-popup__eyebrow locker-heading__eyebrow">
-                  <Icon name={isReward ? 'gift' : 'server'} size={14} />
-                  {verb} {target.name}
-                </p>
-                <h2 className="claim-popup__title locker-heading__title" id={titleId}>
-                  Unlock Your Reward
-                </h2>
-                <p className="claim-popup__desc claim-popup__stage-desc" id={descId}>
-                  {verification.description}
-                </p>
-              </div>
+          <div
+            className="claim-popup__stage claim-popup__stage--locker"
+            ref={stageRef}
+            tabIndex={-1}
+            data-testid="claim-locker"
+          >
+            <h2 className="sr-only" id={titleId}>
+              {isReward ? `Claim ${target.name}` : `Join ${target.name}`}
+            </h2>
 
-              <div className="claim-locker-summary">
-                <span className="claim-locker-summary__user">
-                  {profile.avatarUrl && !avatarFailed ? (
-                    <img
-                      className="claim-locker-summary__avatar"
-                      src={profile.avatarUrl}
-                      alt=""
-                      width={20}
-                      height={20}
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      onError={() => setAvatarFailed(true)}
-                    />
-                  ) : (
-                    <Icon name="user" size={13} />
-                  )}
-                  <span>{profile.username}</span>
-                  <span className="claim-locker-summary__id">ID {profile.id}</span>
-                </span>
-                <span className="claim-locker-summary__item">
-                  {isReward ? review.itemLabel : review.itemLabelServer}: <strong>{target.name}</strong>
-                </span>
-              </div>
-            </div>
+            <LockerIdentityRow
+              kind={target.kind}
+              name={target.name}
+              image={target.image}
+              username={profile.username}
+              avatarUrl={profile.avatarUrl}
+              avatarFailed={avatarFailed}
+              onAvatarError={() => setAvatarFailed(true)}
+            />
+            <p className="locker-instruction" id={descId}>
+              {isReward
+                ? 'Complete one offer below to unlock your selected reward.'
+                : 'Complete one offer below to unlock your selected private server.'}
+            </p>
 
             <ContentLockerIntegration
               context={{
@@ -568,18 +558,22 @@ function ClaimDialog({ target, isClosing, onClose }: ClaimDialogProps) {
               }}
             />
 
-            <div className="claim-popup__actions">
+            <div className="locker-footer">
               <button
                 type="button"
-                className="claim-popup__back"
+                className="locker-footer__back"
                 onClick={handleChangeUsername}
                 disabled={!canAct}
+                aria-label={verification.backLabel}
               >
-                <Icon name="arrowLeft" size={15} />
+                <Icon name="arrowLeft" size={12} />
                 <span>{verification.backLabel}</span>
               </button>
+              <p className="locker-footer__privacy">
+                <Icon name="lock" size={11} />
+                <span>{verification.lockerPrivacy}</span>
+              </p>
             </div>
-            <p className="claim-popup__disclaimer">{verification.disclaimer}</p>
           </div>
         )}
       </div>

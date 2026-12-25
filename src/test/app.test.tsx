@@ -239,22 +239,34 @@ describe('claim popup journey', () => {
       '/assets/images/aurora-gragon-320.webp',
     );
 
-    // VERIFY opens the locker stage inside the same centered popup, landing still mounted behind it.
+    // VERIFY opens the compact locker stage inside the same centered popup, landing still mounted behind it.
     await user.click(within(review).getByRole('button', { name: /^Verify$/ }));
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 2, name: 'Unlock Your Reward' })).toBeInTheDocument(),
-    );
-    // Animated showcase displays the exact selected reward artwork + name.
-    const showcase = dialog.querySelector('[data-component="RewardShowcase"]');
-    expect(showcase).toHaveTextContent('Your reward is waiting!');
-    expect(showcase).toHaveTextContent('AURORA GRAGON');
-    expect(showcase?.querySelector('img')).toHaveAttribute('src', '/assets/images/aurora-gragon-320.webp');
-    expect(within(dialog).getByLabelText('Unlock progress')).toHaveTextContent('Account');
+    await waitFor(() => expect(dialog).toHaveAttribute('data-stage', 'locker'));
     expect(dialog).toHaveAttribute('data-stage', 'locker');
     expect(screen.getByRole('heading', { level: 1, name: 'Steal An Egg' })).toBeInTheDocument();
-    expect(within(dialog).getByText('Roblox', { selector: '.claim-locker-summary__user span' })).toBeInTheDocument();
-    expect(within(dialog).getByText('ID 1')).toBeInTheDocument();
-    expect(within(dialog).getByText(/Selected item:/)).toHaveTextContent('Selected item: AURORA GRAGON');
+
+    // Single top row: real Roblox profile on the left, selected reward artwork/name on the right.
+    const identity = dialog.querySelector('[data-component="LockerIdentityRow"]') as HTMLElement;
+    expect(identity).toBeInTheDocument();
+    const identityProfile = identity.querySelector('.locker-identity__profile') as HTMLElement;
+    const identityReward = identity.querySelector('.locker-identity__reward') as HTMLElement;
+    expect(within(identityProfile).getByText('Roblox', { selector: '.locker-identity__name' })).toBeInTheDocument();
+    expect(identityProfile.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://tr.rbxcdn.com/180DAY-abc123/150x150/Png',
+    );
+    expect(identityReward).toHaveAttribute('aria-label', 'Selected reward: AURORA GRAGON');
+    expect(within(identityReward).getByText('AURORA GRAGON')).toBeInTheDocument();
+    expect(identityReward.querySelector('.locker-identity__art img')).toHaveAttribute(
+      'src',
+      '/assets/images/aurora-gragon-320.webp',
+    );
+    expect(identityReward.querySelector('.locker-identity__art-float')).toBeInTheDocument();
+
+    // Exact single instruction and compact layout replace the old heading/stepper/showcase/summary.
+    expect(within(dialog).getByText('Complete one offer below to unlock your selected reward.')).toBeInTheDocument();
+    expect(dialog.querySelector('[data-component="RewardShowcase"], [data-component="LockerProgress"], .claim-locker-summary')).toBeNull();
+    expect(within(dialog).queryByRole('heading', { level: 2, name: 'Unlock Your Reward' })).not.toBeInTheDocument();
 
     const offersCall = calls.find((call) => call.url === '/api/adbluemedia/offers');
     expect(offersCall).toBeDefined();
@@ -276,19 +288,22 @@ describe('claim popup journey', () => {
     expect(within(offerArticles[0]).getByText('Provider conversion 1')).toBeInTheDocument();
     expect(within(offerArticles[0]).getByRole('button', { name: 'Select Offer: Provider Offer 1' })).toBeInTheDocument();
     expect(within(locker).queryByText('Provider Offer 5')).not.toBeInTheDocument();
-    expect(within(locker).getByRole('status')).toHaveTextContent(
-      'Select an offer and open it. Nothing is marked complete until AdBlueMedia confirms completion for this visit.',
-    );
+    const idleStatus = within(locker).getByRole('status');
+    expect(idleStatus).toHaveTextContent('Awaiting offer');
+    expect(idleStatus).toHaveTextContent('Checks every 15s');
+    expect(idleStatus).toHaveTextContent('Select an offer and open it to start completion checks.');
 
-    // Selecting highlights the offer and exposes only its provider link.
+    // Selecting highlights the same row and exposes its provider link inline (no separate panel).
     await user.click(within(offerArticles[1]).getByRole('button', { name: 'Select Offer: Provider Offer 2' }));
-    expect(within(locker).getByRole('article', { name: 'Provider Offer 2' })).toHaveClass('is-selected');
-    expect(within(locker).getByRole('heading', { level: 3, name: 'Provider Offer 2' })).toBeInTheDocument();
-    const openLink = within(locker).getByRole('link', { name: 'Open Offer: Provider Offer 2' });
+    const selectedOffer = within(locker).getByRole('article', { name: 'Provider Offer 2' });
+    expect(selectedOffer).toHaveClass('is-selected');
+    expect(within(locker).queryByText('Selected Offer')).not.toBeInTheDocument();
+    expect(within(locker).getByRole('heading', { level: 4, name: 'Provider Offer 2' })).toBeInTheDocument();
+    const openLink = within(selectedOffer).getByRole('link', { name: 'Open Offer: Provider Offer 2' });
     expect(openLink).toHaveAttribute('href', 'https://offers.example.test/click/2');
     expect(openLink).toHaveAttribute('target', '_blank');
     expect(openLink.getAttribute('rel')).toContain('noopener');
-    expect(within(locker).getByRole('status')).toHaveTextContent('Nothing is marked complete');
+    expect(within(locker).getByRole('status')).toHaveTextContent('Awaiting offer');
 
     // Opening the offer begins polling; opening is NOT completion.
     fireEvent.click(openLink);
@@ -299,11 +314,12 @@ describe('claim popup journey', () => {
       expect(verifyBody.sessionToken).toBe(`session-token-${'s'.repeat(24)}`);
       expect(verifyBody.offerToken).toBe(`offer-token-2-${'t'.repeat(24)}`);
     });
-    await waitFor(() =>
-      expect(within(locker).getByRole('status')).toHaveTextContent(
-        'Offer opened. Waiting for AdBlueMedia to confirm completion — keep this popup open while you finish.',
-      ),
-    );
+    await waitFor(() => {
+      const checking = within(locker).getByRole('status');
+      expect(checking).toHaveTextContent('Checking completion');
+      expect(checking).toHaveTextContent('Offer opened. Waiting for AdBlueMedia to confirm completion.');
+      expect(checking).toHaveTextContent(/Next check in \d+s|Checking now/);
+    });
     expect(within(locker).getByRole('article', { name: 'Provider Offer 2' })).toHaveAttribute('data-completed', 'false');
     expect(within(locker).queryByText('Completed')).not.toBeInTheDocument();
 
@@ -419,8 +435,7 @@ describe('private servers page and join flow', () => {
     expect(within(review).getByText('Private Server #1')).toBeInTheDocument();
     expect(within(review).getByText('Roblox', { selector: '.roblox-profile__username' })).toBeInTheDocument();
     await user.click(within(review).getByRole('button', { name: /^Verify$/ }));
-
-    await screen.findByRole('heading', { level: 2, name: 'Unlock Your Reward' });
+    await waitFor(() => expect(dialog).toHaveAttribute('data-stage', 'locker'));
     const offersCall = calls.find((call) => call.url === '/api/adbluemedia/offers');
     expect(offersCall).toBeDefined();
     expect(JSON.parse(String(offersCall?.init?.body))).toEqual({
@@ -431,7 +446,14 @@ describe('private servers page and join flow', () => {
     const locker = within(dialog).getByRole('region', { name: 'AdBlueMedia verification' });
     await waitFor(() => expect(locker).toHaveAttribute('data-state', 'ready'));
     expect(within(locker).getAllByRole('article')).toHaveLength(2);
-    expect(within(dialog).getByText(/Selected private server:/)).toHaveTextContent('Selected private server: Private Server #1');
+    expect(within(dialog).getByText('Complete one offer below to unlock your selected private server.')).toBeInTheDocument();
+    const serverIdentity = dialog.querySelector('[data-component="LockerIdentityRow"]') as HTMLElement;
+    expect(within(serverIdentity).getByText('Private Server #1')).toBeInTheDocument();
+    expect(serverIdentity.querySelector('.locker-identity__reward')).toHaveAttribute(
+      'aria-label',
+      'Selected server: Private Server #1',
+    );
+    expect(within(serverIdentity).getByText('Roblox', { selector: '.locker-identity__name' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
