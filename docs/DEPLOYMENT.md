@@ -57,6 +57,26 @@ Until then, the draft + `restoreSiteDeploy` sequence above works. Automatic Git-
 connected because the account's credit block prevents production builds and the GitHub App link requires
 interactive authorization in the Netlify UI.
 
+### Latest deployment (2026-12-25, compact single-screen Content Locker)
+
+- Commit `9fe0450` — draft deploy `6b2e11eafc215630d8cb5533` promoted with `restoreSiteDeploy`; production serves
+  `assets/index-_LBFiQ4o.js` and `assets/style-Dn8xR-G5.css` (29 sitemap URLs, matching the local verified build).
+- Browser QA: GitHub Actions run
+  [51742502326](https://github.com/redonemakhlouf64-cyber/steal-an-egg/actions/runs/51742502326) (`target=site`
+  against the draft URL) succeeded with **428/428** live checks (107 each at 360×800, 390×844, 430×932 and
+  1366×900); artifact `visual-qa-site-12` (id `17831976779`).
+- Compact locker measurements: popup 340px wide at 360 (`340×428.8`), 370px at 390 (`370×421.3`) and 430
+  (`370×421.3`), ≤85dvh; 4 real offers visible, rows 58–61.8px tall; no internal scrolling; identity profile
+  left / selected reward artwork right; exact unlock sentence; timer directly below offers; landing visible
+  behind popup; selected row shows inline check + real `Open` link with no separate panel.
+- Live checks passed on production after promotion: security headers/CSP present, all 29 sitemap routes 200,
+  unknown route 404, bundles free of direct provider endpoints or old locker components, offers 200 with real
+  provider data, signed-token verify 503 `verification_unavailable` fail-closed.
+- **Note:** a separate deploy from the dirty primary checkout was published during the promotion window; the
+  compact-locker deploy was restored again at 07:00 UTC and verified on the live alias.
+- **Known limitation:** AdBlueMedia completion verification stays fail-closed until an authorized real
+  `check2.php` lead response confirms the lead correlation fields.
+
 ### Latest deployment (2026-12-24, real Roblox lookup + AdBlueMedia offers)
 
 - Commits `eeb0c5a` + `82b9c69` — draft deploy `6b2d66541c9e130c4ddf7791` promoted with `restoreSiteDeploy`;

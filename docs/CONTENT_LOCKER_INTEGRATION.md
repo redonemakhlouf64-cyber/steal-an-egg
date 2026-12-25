@@ -101,11 +101,12 @@ remain disabled and that limitation reported.
 | `src/lib/roblox.ts` | Client Roblox lookup with small client cache, timeout, abort and typed error mapping |
 | `src/lib/adBlueMedia.ts` | Client calls to the two same-origin functions; strict response parsing and typed errors |
 | `src/components/locker/AdBlueMediaConfig.ts` | Client-safe config/copy, env-var **names** only, same-origin endpoint paths, max-4 presentation, `safeHttpUrl` |
-| `src/components/locker/ContentLockerIntegration.tsx` | Loads real offers, caps display at four, handles loading/error/empty states, selection, safe action links and 15-second verification polling |
-| `src/components/locker/AdBlueMediaLocker.tsx` | Locker body: selected-offer panel + real offer list + verification status |
-| `src/components/locker/AdBlueMediaOfferList.tsx` | Scrollable grid rendering exactly the offers passed in (no filler cards) |
-| `src/components/locker/AdBlueMediaOfferCard.tsx` | One real offer: built-in fallback icon, provider title (`anchor`), provider conversion text (`conversion`), select/open actions |
-| `src/components/locker/AdBlueMediaVerification.tsx` | Presentational status only: `idle`, `awaiting_completion`, `pending`, `completed`, `failed` |
+| `src/components/locker/ContentLockerIntegration.tsx` | Loads real offers, caps display at four, handles loading/error/empty states, selection, safe action links, 15-second verification polling and the real `nextCheckAt` countdown |
+| `src/components/locker/LockerIdentityRow.tsx` | Single compact top row: real Roblox avatar/username left, selected reward artwork/name (or server fallback icon) right with subtle CSS animation |
+| `src/components/locker/AdBlueMediaLocker.tsx` | Locker body: real offer list + inline verification timer line (no separate selected-offer panel) |
+| `src/components/locker/AdBlueMediaOfferList.tsx` | Stacked list rendering exactly the offers passed in (no filler cards, no independent scrolling) |
+| `src/components/locker/AdBlueMediaOfferCard.tsx` | One compact horizontal offer row (~58–62px): built-in SVG icon, provider title (`anchor`), provider conversion text (`conversion`), inline Select button, then inline checked indicator + `Open` link once selected, or Completed state |
+| `src/components/locker/AdBlueMediaVerification.tsx` | One compact timer line only: genuine clock SVG, honest status (`idle`, `awaiting_completion`, `pending`, `completed`, `failed`) and real next-check countdown |
 | `src/components/locker/claimPopupConfig.ts` | Popup copy, Roblox lookup/review copy and error messages, validation |
 | `src/components/ui/ClaimDialog.tsx` | Global popup controller: portal, stages, focus trap, scroll lock, Escape/backdrop close, focus restore |
 
@@ -136,10 +137,14 @@ remain disabled and that limitation reported.
 - Up to four real provider offers; honest empty state if none are eligible.
 - Honest error states: `configuration_missing` shows "AdBlueMedia locker not configured" (no retry), transient
   errors show "temporarily unavailable" with retry, rate limiting uses the provider retry delay.
-- Selection highlight and selected-offer panel; no completion on click/open.
-- Verification status stays idle until an offer link is opened, then "waiting"; a real completion badge appears
-  only if the backend returns `completed` from correlated provider data. While lead mapping is unconfirmed,
-  opening an offer leads to the explicit "completion confirmation is not enabled yet" state.
+- Selecting highlights only that row and swaps its `Select` button for a small check plus inline `Open` link
+  to the real provider URL; there is no separate selected-offer summary panel, and neither selecting nor opening
+  marks completion.
+- Verification timer line sits directly below the offers and stays idle until an offer link is opened; while
+  polling it shows `Checking completion` with `Next check in Ns` derived from the real scheduled request (or
+  `Checking now…`), and a completion badge appears only if the backend returns `completed` from correlated
+  provider data. While lead mapping is unconfirmed, opening an offer leads to the explicit "Verification
+  unavailable / completion confirmation is not enabled yet" state.
 
 ## Tests
 

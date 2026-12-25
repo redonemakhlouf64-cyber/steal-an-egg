@@ -43,22 +43,24 @@ navigable catalog site while keeping the reference's identity, content, order an
   No password, `.ROBLOSECURITY` cookie or private account data is ever requested.
 - **AdBlueMedia Content Locker** — `ContentLockerIntegration` calls same-origin `POST /api/adbluemedia/offers`
   (server-only Publisher User ID + Offers API key) and displays up to four **real** offers from the
-  `dtvpp42hfuyb2.cloudfront.net` feed using provider `anchor`, `conversion` and `url`. The centered
-  `Unlock Your Reward` modal sits over a blurred page, shows an Account → Reward → Unlock progress indicator
-  and a dynamic `RewardShowcase` built from the visitor's actual selected reward artwork/name/tag (rarity-aware,
-  float/pull motion disabled under `prefers-reduced-motion`). It has honest loading/empty/error states, a clear
-  selected-offer summary using the real provider title/description and a safe `Open Offer` link. Opening an
-  offer starts 15-second `POST /api/adbluemedia/verify` polling; completion is shown only when the server
-  correlates a real `check2.php` lead with the signed visitor session, selected reward/server and selected
-  offer. That field mapping is not confirmed yet, so verification intentionally returns
-  `verification_unavailable` and the UI reports that completion confirmation is not enabled — no fake unlock,
-  timer, delivery claim or click-alone success. See
+  `dtvpp42hfuyb2.cloudfront.net` feed using provider `anchor`, `conversion` and `url`. The Content Locker is
+  one compact, centered mobile popup (340–370px wide, capped at 85dvh) over the visible landing page: a single
+  top row pairs the real Roblox avatar/username on the left with the actual selected reward artwork/name on
+  the right (subtle CSS float/pickup, disabled under `prefers-reduced-motion`), followed by the exact sentence
+  `Complete one offer below to unlock your selected reward.`, 58–62px offer rows with inline select/open
+  actions (no separate selected-offer panel), and one compact timer line directly below the offers. Opening an
+  offer starts real 15-second `POST /api/adbluemedia/verify` polling with a genuine countdown; completion is
+  shown only when the server correlates a real `check2.php` lead with the signed visitor session, selected
+  reward/server and selected offer. That field mapping is not confirmed yet, so verification intentionally
+  returns `verification_unavailable` and the UI reports that completion confirmation is not enabled — no fake
+  unlock, timer, delivery claim or click-alone success. See
   [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md).
 - **Nest & Turf visual identity** — the former cyan/violet-on-navy palette was replaced everywhere with warm
   charcoal/obsidian surfaces, egg-shell copper-gold primary actions, muted turf emerald success/claim actions,
   terracotta errors and warm ivory ink. Tokens live in `src/styles/tokens.css`; `src/styles/redesign.css`
-  provides the editorial hero with real cover art, category-coded reward cards, the premium locker/showcase
-  and consistent dialog/navigation styling. No purple-blue gradients, neon stacks or third-party design
+  provides the editorial hero with real cover art, category-coded reward cards, the restrained neutral
+  single-screen locker (charcoal surfaces, emerald accents, minimal gold) and consistent dialog/navigation
+  styling. No purple-blue gradients, neon stacks or third-party design
   packages were added. Responsive desktop layout up to 1180px, sticky header with mobile drawer, self-hosted
   Outfit variable font, inline SVG icon set, focus-visible styles, skip link, reduced-motion support, loading
   skeletons and image-error fallbacks are preserved. Legacy token names remain as aliases only. See
@@ -66,7 +68,7 @@ navigable catalog site while keeping the reference's identity, content, order an
 - **SEO** — per-route titles/descriptions, canonicals, Open Graph/Twitter cards, JSON-LD (`WebSite`,
   `CollectionPage`, `WebPage`, `ItemList`, `BreadcrumbList`), `sitemap.xml`, `robots.txt`, `404.html`.
 - **Performance** — prerendered static HTML/CSS/JS plus three small Netlify Functions (Roblox proxy and two
-  AdBlueMedia endpoints), ~343 KB JS + ~78 KB CSS (uncompressed), responsive 320w/640w WebP renditions, lazy
+  AdBlueMedia endpoints), ~338 KB JS + ~69 KB CSS (uncompressed), responsive 320w/640w WebP renditions, lazy
   loading below the fold, font preload.
 - **Security** — strict CSP and security headers in `netlify.toml`; no third-party scripts, remote fonts or
   direct provider endpoints in the browser; secrets only in server-side Netlify environment variables.
@@ -194,10 +196,10 @@ netlify.toml                   Build, functions directory, CSP/security headers,
 
 ## Documentation
 
-- [docs/DESIGN_REDESIGN.md](docs/DESIGN_REDESIGN.md) — "Nest & Turf" palette/tokens, locker showcase, researched design skills and adoption, reference-domain removal
+- [docs/DESIGN_REDESIGN.md](docs/DESIGN_REDESIGN.md) — "Nest & Turf" palette/tokens, compact single-screen locker, researched design skills and adoption, reference-domain removal
 - [docs/REFERENCE_RESEARCH.md](docs/REFERENCE_RESEARCH.md) — reference analysis, preserved content, omitted fake flows
 - [docs/CPA_LANDING_RESEARCH.md](docs/CPA_LANDING_RESEARCH.md) — newer reference (`stealaneggs.site/STEAL/`) locker study and provider identification
 - [docs/ASSET_INVENTORY.md](docs/ASSET_INVENTORY.md) — every image, source URL and rendition
 - [docs/CONTENT_LOCKER_INTEGRATION.md](docs/CONTENT_LOCKER_INTEGRATION.md) — Roblox lookup + AdBlueMedia integration architecture, verification fail-closed status, required lead sample, security
-- [docs/TESTING.md](docs/TESTING.md) — automated, live API and real-browser QA results (180/180 checks)
+- [docs/TESTING.md](docs/TESTING.md) — automated, live API and real-browser QA results (428/428 checks)
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Netlify/GitHub deployment notes and environment

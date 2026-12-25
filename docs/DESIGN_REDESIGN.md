@@ -27,17 +27,24 @@ solid gold and claim buttons deep emerald with ivory text. Legacy token names (`
 - Hero: editorial split — copy left, real cover art in an offset gold frame
   right, featured-reward caption, catalog facts strip (real counts).
 - Reward cards: 3px category top rule (gold/emerald/gold), warm inset art well.
-- Content Locker (`Unlock Your Reward`): centered modal over a blurred,
-  dimmed landing page; `RewardShowcase` at the top shows the visitor's actual
-  selected artwork/name/tag with rarity-aware accents and a
-  pickup → float → gentle pull toward the unlock glow CSS animation, ember
-  particles and a ground shadow (`prefers-reduced-motion` disables it);
-  3-step progress (Account → Reward → Unlock, last step only completes on a
-  real provider-confirmed lead); selected-offer panel with the real
-  `Open Offer` link; distinct loading/empty/error/checking/success states.
+- Content Locker: one compact centered popup (340px at 360px viewport, 370px
+  above, max-height 85dvh, no internal scrolling) over the blurred but visible
+  landing page. A single top row shows the real Roblox avatar/username on the
+  left and the selected item's real artwork/name (or server fallback icon) on
+  the right, with a subtle CSS pickup/float on the artwork that never changes
+  layout height (`prefers-reduced-motion` disables it). Directly beneath is the
+  exact sentence `Complete one offer below to unlock your selected reward.`
+  (server variant: `...selected private server.`), then 58–62px horizontal
+  offer rows (real SVG icon, provider title/description, inline Select button;
+  selected row shows a small check and inline `Open` link, never a separate
+  selected-offer panel), then a single timer line with a genuine clock SVG,
+  real countdown to the next 15s server poll and honest state copy. Old
+  heading, Account/Reward/Unlock tracker, showcase cards, selectors and
+  repeated instructions were removed. Styling is restrained neutral charcoal
+  with thin borders and emerald reserved for selection/verification.
 
-Nothing in the showcase or progress implies delivery: completion appears only
-when the server correlates a real AdBlueMedia lead (still fail-closed, see
+Nothing in the locker implies delivery: completion appears only when the
+server correlates a real AdBlueMedia lead (still fail-closed, see
 `CONTENT_LOCKER_INTEGRATION.md`).
 
 ## GitHub design skills researched

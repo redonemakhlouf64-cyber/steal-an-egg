@@ -25,17 +25,18 @@ noindex for unknown paths, JSON-LD.
 - Home renders the editorial hero (`Claim AURORA GRAGON` hero button), servers and all 23 reward cards; live search, empty state, clear/reset; category chips; visitor-facing HTML/footer contain no reference-domain link or mention and footer links to `All Rewards`.
 - Rewards pagination (12 → 11), in-page search; category pages; not-found routes.
 - Item detail page: artwork/headings, informational `AdBlueMedia Content Locker` / `Completion is confirmed only by AdBlueMedia.` note, `Claim <name>` button, related rewards, no dialog or locker region before opening, no third-party scripts.
-- **Full claim-popup journey (hero):** CLAIM opens one modal; landing h1 remains mounted; input focus; empty/short/invalid-character errors; valid username → loading lookup stage → mocked `/api/roblox/profile` response → **confirmation stage** with real avatar, username, display name, Roblox User ID, selected reward artwork/name; locker not rendered before VERIFY; **VERIFY** → locker stage (`Unlock Your Reward`, selected claim eyebrow, username + User ID + selected item retained, landing still visible); `ContentLockerIntegration` calls same-origin `/api/adbluemedia/offers` (no API key in the request), renders real fixture offers and selected-offer summary, selection never marks completion; `Change username` returns to input with value intact; X closes and restores focus + scroll lock.
+- **Full claim-popup journey (hero):** CLAIM opens one modal; landing h1 remains mounted; input focus; empty/short/invalid-character errors; valid username → loading lookup stage → mocked `/api/roblox/profile` response → **confirmation stage** with real avatar, username, display name, Roblox User ID, selected reward artwork/name; locker not rendered before VERIFY; **VERIFY** → compact locker stage with accessible `Claim AURORA GRAGON` heading, single `LockerIdentityRow` (real profile left, selected reward artwork/name right), exact sentence `Complete one offer below to unlock your selected reward.`, and no legacy heading/progress/showcase/summary; `ContentLockerIntegration` calls same-origin `/api/adbluemedia/offers` (no API key in the request), renders real fixture offer rows with inline Select → inline Open link (no separate selected-offer panel), selection never marks completion, idle timer shows `Awaiting offer` / `Checks every 15s`, opening starts real polling with `Checking completion` and `Next check in Ns`; `Change username` returns to input with value intact; X closes and restores focus + scroll lock.
 - Reward-card entry point: opens with its own item/tag/category, Escape and backdrop close; reopening starts at the username stage with empty input (no stale state flash).
-- Item-page entry point; private-server Copy ID + Join journey (server item/ID shown in confirmation, locker stage shows `Joining Private Server #1` with the private-server showcase); mobile menu and header search focus.
+- Item-page entry point; private-server Copy ID + Join journey (confirmation shows server item/ID, locker identity row shows the server fallback icon + exact sentence `Complete one offer below to unlock your selected private server.`); mobile menu and header search focus.
 
-`src/test/locker.test.tsx` (15 tests) — Roblox lookup loading/error/retry and profile review (avatar,
-username, display name, User ID), real AdBlueMedia offer cards (provider `anchor`/`conversion`, selection,
-selected-offer panel, safe external link with `noopener`, unsafe URL disabled state, max 4 offers shown),
-verification status states with no timers/fake success, honest `verification_unavailable` fail-closed state,
-and `RewardShowcase` coverage: exact selected reward artwork/name/tag/category and waiting copy (`PUMPKIN GOLEM`),
-a different reward (`TITAN ZERO`) plus private-server fallback (`Your private server is waiting!`, no invented
-artwork), rarity-tier derivation from the existing tag only, particles/animation hooks, and no delivery claim.
+`src/test/locker.test.tsx` (15 tests) — config safety and username/URL validation; real AdBlueMedia flow:
+loading skeleton, exactly 4 real fixture offers from 6, real provider titles/`conversion` text, honest empty and
+error/retry states, fail-closed `configuration_missing`, no backend call for missing context; compact offer rows
+with inline `Select`, selected-row highlight/check and inline safe `Open` link (`noopener`), unsafe URL disabled
+state, max 4 offers; verification states and real countdown (`Awaiting offer`, `Checking completion`,
+`Next check in Ns`, `Completion confirmed`, `Not confirmed / Verification unavailable`) with no separate selected
+panel; `LockerIdentityRow` coverage: real avatar/username left, exact selected reward artwork/name right,
+private-server fallback icon with no invented artwork, and no legacy `RewardShowcase`/`LockerProgress`.
 
 `src/test/server-functions.test.ts` (14 tests) — server-side Netlify handlers with mocked official Roblox
 and AdBlueMedia responses:
@@ -58,22 +59,29 @@ Workflow: `.github/workflows/visual-qa.yml` (`workflow_dispatch`, inputs `target
 `site_url`). Scripts: `scripts/qa/site-journey.mjs`, `scripts/qa/stealaneggs-research.mjs`,
 `scripts/qa/reference-research.mjs`, `scripts/qa/visual-qa.mjs`.
 
-**Latest successful run (redesign, final):** [run 51672401832](https://github.com/redonemakhlouf64-cyber/steal-an-egg/actions/runs/51672401832)
-on commit `bf8f266`, artifact `visual-qa-site-11` (id `17803451250`), against draft deploy
-`6b2d92331487caf24e3b1d40`; that exact deploy was then promoted to
+**Latest successful run (compact single-screen locker):** [run 51742502326](https://github.com/redonemakhlouf64-cyber/steal-an-egg/actions/runs/51742502326)
+on commit `9fe0450`, artifact `visual-qa-site-12` (id `17831976779`), against draft deploy
+`6b2e11eafc215630d8cb5533`; that exact deploy was then promoted to
 `https://steal-an-egg-o9qg.netlify.app` via `restoreSiteDeploy`.
 
-`site-journey/results.json`: **180/180 checks passed** — 90 mobile (390×844, DPR 2) + 90 desktop (1366×900).
-The journey uses **real public Roblox accounts** (`Roblox`, `builderman`) looked up through the live
-`/api/roblox/profile` proxy and real AdBlueMedia offers through `/api/adbluemedia/offers`. No offer link is
-clicked during QA, so no lead/conversion is created and no third-party offer host is contacted.
+`site-journey/results.json`: **428/428 checks passed** — 107 checks each at mobile **360×800**, **390×844**,
+**430×932** (all DPR 2) and desktop **1366×900**. The journey uses **real public Roblox accounts** (`Roblox`,
+`builderman`) looked up through the live `/api/roblox/profile` proxy and real AdBlueMedia offers through
+`/api/adbluemedia/offers` (4 real offers observed on this run). No offer link is clicked during QA, so no
+lead/conversion is created and no third-party offer host is contacted.
 
-An earlier redesigned run ([51669723665](https://github.com/redonemakhlouf64-cyber/steal-an-egg/actions/runs/51669723665),
-commit `22a750f`, artifact `visual-qa-site-10`) passed its original 174/174 checks but visual inspection of the
-screenshots found two desktop-only layout defects that automated assertions had not covered: a vertical hero
-rail inherited from the old stylesheet overlapping the hero paragraph, and locker summary chips overflowing the
-right edge of the modal. Commit `bf8f266` fixes both (resets the rail to a horizontal top strip and stacks the
-locker heading/summary) and adds QA guards for them; run `51672401832` is the verified re-run.
+Measured compact-locker results from the three mobile viewports:
+
+| Viewport | Popup box (CSS px) | Offer row heights | Internal scroll | Notes |
+|----------|--------------------|-------------------|-----------------|-------|
+| 360×800 | 340×428.8 at (10, 185.6) | 58, 61.8, 61.8, 61.8 | none (`scrollHeight 427 = clientHeight 427`) | identity row 38×38 art, 4 real offers, timer + footer inside |
+| 390×844 | 370×421.3 at (10, 211.4) | 58, 58, 61.8, 58 | none (`419 = 419`) | profile left / reward right side by side, landing visible behind |
+| 430×932 | 370×421.3 at (30, 255.4) | 58, 58, 61.8, 58 | none (`419 = 419`) | popup ≤85dvh, does not cover full phone screen |
+
+Animation hooks reported by computed style on the actual artwork: `locker-art-pickup` + `locker-art-float`
+(38×38 art box, no layout growth; both disabled under `prefers-reduced-motion`). Earlier redesign run
+`51672401832` on commit `bf8f266` (artifact `visual-qa-site-11`) passed 180/180 checks and is superseded by the
+compact-locker run above.
 
 | Area | Checked |
 |------|---------|
@@ -82,12 +90,12 @@ locker heading/summary) and adds QA guards for them; run `51672401832` is the ve
 | Username validation | empty → `Enter your Roblox username…`, `ab` → min length, `bad name!` → allowed characters; no stage advance; error screenshot |
 | Lookup | loading stage with spinner while the real Roblox lookup is in flight, screenshot |
 | Confirmation | stage `review`; real avatar URL on `*.rbxcdn.com` loaded (`naturalWidth > 0`), username, display name, Roblox User ID, Roblox branding, selected item + artwork loaded; no locker before VERIFY, screenshot |
-| Locker stage | VERIFY → `data-stage="locker"`, heading `Unlock Your Reward`, selected-claim eyebrow (`Claiming AURORA GRAGON` or `Joining PRIVATE SERVER #1`), Account/Reward/Unlock indicator, username/User ID/item summary **staying inside the modal**, landing still mounted; `RewardShowcase` shows actual selected artwork/name/tag, waiting copy, animation layers and tier `uncommon` for `NEW DROP`; AdBlueMedia region `data-state="ready"` with **1–4 real provider offers** (provider `anchor` title + `conversion` text); selecting an offer highlights it, shows the selected-offer panel with provider title, exposes a safe `https` link opening in a new tab with `noopener`, and never marks completion; opening/selecting triggers no verification poll/fake success; modal fits viewport, no horizontal overflow, screenshots |
+| Locker stage | VERIFY → `data-stage="locker"` over the still-visible landing; accessible title `Claim AURORA GRAGON`; no `Unlock Your Reward` heading, progress stepper, `RewardShowcase`, summary chips or selected-offer panel; `LockerIdentityRow` visible at top with real Roblox avatar/username on the left and actual reward artwork/name on the right (side-by-side bounding boxes), artwork animation hooks active; exact sentence `Complete one offer below to unlock your selected reward.`; AdBlueMedia region `data-state="ready"` with **1–4 real provider offers** (provider `anchor` title + `conversion` text, one inline SVG icon per row); all offer rows inside popup, compact (≤84px guard; measured 58–61.8px), no internal scrolling (`scrollHeight = clientHeight`), timer line with clock SVG directly below the last offer showing `Awaiting offer` / `Checks every 15s`; selecting highlights the same row, shows a small check and inline real `https` `Open` link (`target=_blank`, `noopener`), keeps all rows/timer/viewport fit, never marks completion and triggers no verification request/fake success; popup width target 340–370px and height ≤85dvh, does not cover the full screen; screenshots at 360/390/430/desktop |
 | Network isolation | only our origin + `*.rbxcdn.com` avatar CDN contacted (0 foreign hosts); no third-party scripts; no direct cloudfront/AdBlueMedia/CPABuild/offerclk script; 0 verification requests during QA |
 | Close & reopen | X closes, scroll lock released, focus restored to CLAIM trigger; reopen resets to username stage with empty input; Escape from confirmation closes |
-| Reward card | `Claim TITAN ZERO` opens with TITAN ZERO; confirmation shows real `builderman` profile (User ID `156`) + `/assets/images/titan-zero-320.webp`; locker showcase uses the card reward artwork and derived tier `epic`; locker keeps item + username and loads real offers; backdrop click closes |
+| Reward card | `Claim TITAN ZERO` opens with TITAN ZERO; confirmation shows real `builderman` profile (User ID `156`) + `/assets/images/titan-zero-320.webp`; locker identity row keeps `builderman`, the real avatar and the card's `titan-zero-320.webp` artwork, exact unlock sentence, compact layout with no scrolling and real offers; backdrop click closes |
 | Item page | `/item/aurora-gragon` loads h1 + artwork + claim button, no horizontal overflow; confirmation shows item + real `Roblox` profile; Escape closes |
-| Servers | `/servers` lists servers; Join #1 → confirmation shows server, `Server ID: 2e9a-4f2b`, real `Roblox` profile (User ID `1`); locker shows private-server showcase (`Your private server is waiting!`, tier `server`), summary chips inside the modal and real offers; `Change username` returns with value preserved; screenshot |
+| Servers | `/servers` lists servers; Join #1 → confirmation shows server, `Server ID: 2e9a-4f2b`, real `Roblox` profile (User ID `1`); locker identity row keeps `Roblox` left and `Private Server #1` right using the SVG server fallback icon (no fake artwork), exact sentence `Complete one offer below to unlock your selected private server.`, compact one-viewport layout with no scrolling and real offers; `Change username` returns with value preserved; screenshot |
 | Console | no page errors; no site console errors. Netlify free-tier HUD injection is blocked by strict CSP and tracked separately (`injectedHudBlockedByCsp`, 0 on this run), not as a site error |
 
 **Bugs found and fixed during QA cycles**
@@ -101,6 +109,7 @@ locker heading/summary) and adds QA guards for them; run `51672401832` is the ve
 7. Real Roblox lookup on shared CI runners can take longer than the original 12 s → client request timeout raised to 25 s and QA review waits to 30 s; several QA steps reuse cached real accounts.
 8. Old desktop-only `.hero__rail` absolute/vertical rules leaked through the redesign → reset the rail to a horizontal top strip in `redesign.css`; added a bounding-box overlap guard to QA.
 9. Desktop locker heading used a two-column grid and the summary chips overflowed the modal → stacked heading/summary with centered wrapping chips; added a "summary chips stay inside the modal" guard for both reward and private-server stages.
+10. Oversized multi-section locker (heading, stepper, showcase card, selected-offer panel, large vertical offer cards) pushed the real offers below the mobile fold → replaced with one compact neutral popup, identity row + exact sentence + compact horizontal offer rows + single real-countdown timer line; QA now asserts side-by-side identity, exact copy, row heights, timer placement, no internal scrolling and popup ≤85dvh at 360/390/430/desktop.
 
 ### Reference study in CI (`stealaneggs/`)
 
@@ -109,19 +118,19 @@ offer) captured how the public reference behaves (2 offers sliced client-side, f
 unlock, `api.php` + CloudFront `check2.php` polling). It is research only; a failure there does not block site
 QA. Screenshots/research JSON live under `qa-artifacts/` in the workflow artifact.
 
-## Live verification — https://steal-an-egg-o9qg.netlify.app (2026-12-24, after promotion)
+## Live verification — https://steal-an-egg-o9qg.netlify.app (2026-12-25, after promotion)
 
 | Check | Result |
 |-------|--------|
-| Promoted deploy | `6b2d92331487caf24e3b1d40` from commit `bf8f266` promoted via `restoreSiteDeploy` at 21:49 UTC; home HTML references `style-BvJYE99I.css` and `index-C7_dmVM3.js` (matching the local verified build) |
+| Promoted deploy | `6b2e11eafc215630d8cb5533` from compact-locker commit `9fe0450` promoted via `restoreSiteDeploy`; home HTML references `style-Dn8xR-G5.css` and `index-_LBFiQ4o.js` (matching the local verified build), 29 sitemap URLs |
 | All 29 routes (`/`, `/rewards`, 3 categories, `/servers`, 23 `/item/:slug`) | **29/29 HTTP 200**, 29 unique titles (prerender verification + spot checks `/`, `/item/aurora-gragon`, `/servers`) |
 | Unknown URL (`/definitely-not-a-page`) | **HTTP 404**, `noindex` present |
 | Visitor-facing reference domain | absent from home/route HTML and built JS/CSS bundles; `verify:dist` fails the build if the reference domain appears |
 | `/api/roblox/profile?username=Roblox` | **200**, real profile `id=1`, avatar on `tr.rbxcdn.com`, `cache-control: public,max-age=60,stale-while-revalidate=240` |
 | `/api/roblox/profile?username=zzzz_no_user_8472` | **404** `not_found` |
 | `/api/roblox/profile?username=bad%20name!` | **400** `invalid_username` |
-| `POST /api/adbluemedia/offers` | **200**, real offers returned by the provider feed (2 on the final check; varies by visit, client displays max 4), normalized fields safe, signed session/offer tokens, `no-store`, no secret/provider host in response |
-| `POST /api/adbluemedia/verify` (valid signed tokens) | **503** `verification_unavailable` (intentionally fail-closed; no `check2.php` call because correlation mapping unconfirmed) |
+| `POST /api/adbluemedia/offers` | **200**, real offers returned by the provider feed (4 during visual QA; 2 on the final direct check — varies by visit, client displays exactly what is returned up to 4), normalized fields safe, signed session/offer tokens, `no-store`, no secret/provider host in response |
+| `POST /api/adbluemedia/verify` (valid signed tokens from that offers response) | **503** `verification_unavailable` (intentionally fail-closed; no `check2.php` call because correlation mapping unconfirmed) |
 | `POST /api/adbluemedia/verify` (tampered tokens) | **400** `invalid_session` |
 | Security headers on `/` | strict CSP (`default-src 'self'`, `script-src 'self'`, `connect-src 'self'`, `img-src 'self' data: https://*.rbxcdn.com`, `frame-ancestors 'none'`), `x-content-type-options: nosniff`, `x-frame-options: DENY`, `referrer-policy`, `permissions-policy`, HSTS |
 | Netlify env | `ADBLUEMEDIA_PUBLISHER_ID` set; `ADBLUEMEDIA_API_KEY` set as a secret across production, deploy-preview, branch-deploy contexts (values never printed) |
