@@ -251,6 +251,7 @@ async function lockerArtworkReport(dialog) {
       fallbackArtworkCount: iconReports.filter((item) => item.fallback).length,
       unifiedGreenTheme: sameTheme && greenDominant && greenBorder && titleContrast >= 7 && descContrast >= 4.5,
       themeColors: colorStyles[0] ?? null,
+      cardColorStyles: colorStyles,
       titleContrast: Math.round(titleContrast * 100) / 100,
       descContrast: Math.round(descContrast * 100) / 100,
       greenDominant,
@@ -503,6 +504,9 @@ async function runViewport(browser, siteUrl, viewport) {
       const description = (await firstCard.locator('.adn-offer__description').innerText().catch(() => '')).trim();
       check(`[${label}] offer data comes from provider (title present)`, title.length > 0, title);
       check(`[${label}] offer shows provider conversion text`, description.length > 0, description);
+      // Park the pointer away from the rows so hover styling cannot skew the
+      // unified-theme comparison or the capture.
+      await page.mouse.move(2, 2);
       // Wait for real provider artwork to load (or fail over to the built-in icon).
       await page.waitForFunction(
         () => {
@@ -533,7 +537,7 @@ async function runViewport(browser, siteUrl, viewport) {
       check(
         `[${label}] all offer rows share one unified green theme with readable text`,
         artwork.unifiedGreenTheme,
-        JSON.stringify({ colors: artwork.themeColors, titleContrast: artwork.titleContrast, descContrast: artwork.descContrast, greenDominant: artwork.greenDominant, greenBorder: artwork.greenBorder }),
+        JSON.stringify({ colors: artwork.themeColors, cards: artwork.cardColorStyles, titleContrast: artwork.titleContrast, descContrast: artwork.descContrast, greenDominant: artwork.greenDominant, greenBorder: artwork.greenBorder }),
       );
       check(
         `[${label}] glowing reward-to-avatar thread spans from reward artwork to user avatar without overlapping content`,
