@@ -207,7 +207,8 @@ async function lockerArtworkReport(dialog) {
       const lb = toLum(b);
       return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     };
-    const gradientColors = rgbTuples(colorStyles[0]?.backgroundImage ?? '');
+    const linearLayer = (colorStyles[0]?.backgroundImage ?? '').split('linear-gradient(')[1] ?? '';
+    const gradientColors = rgbTuples(linearLayer);
     const greenDominant =
       gradientColors.length >= 2 && gradientColors.every(([r, g, b]) => g > r && g > b && g < 150);
     const lightestBg = gradientColors.reduce((best, item) => (toLum(item) > toLum(best) ? item : best), [0, 0, 0]);

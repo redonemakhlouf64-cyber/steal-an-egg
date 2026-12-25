@@ -512,7 +512,7 @@ body {
   position: absolute;
   top: 0;
   left: 17px;
-  width: calc(100% - 34px);
+  width: calc(100% - 62px);
   height: 10px;
   overflow: visible;
   pointer-events: none;
@@ -1164,6 +1164,10 @@ body {
   }
   .locker-identity {
     padding-right: 24px;
+  }
+  .locker-thread {
+    left: 17px;
+    width: calc(100% - 58px);
   }
   .locker-identity__art {
     width: 34px;
