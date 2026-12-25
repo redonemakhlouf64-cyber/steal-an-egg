@@ -45,7 +45,9 @@ only in `netlify/lib/adbluemedia.ts`.
 6. The function generates the opaque visit session id (`s1`), derives `s2` from the reward/server selection,
    calls the authorized AdBlueMedia feed with the server-only credentials, IP and User-Agent, and returns only
    normalized real offers. The UI displays at most four offers from the provider feed (fewer if fewer are
-   eligible), using only provider-returned `anchor`, `conversion` and `url` fields.
+   eligible), using only provider-returned `anchor`, `conversion`, `url` and `network_icon` fields. Each safe
+   HTTPS `network_icon` is signed into a same-origin `/api/adbluemedia/icon?t=...` proxy path; missing, unsafe
+   or failed images fall back to a clean built-in SVG icon.
 7. Selecting an offer highlights it and shows its provider link (`target="_blank"`,
    `rel="noopener noreferrer sponsored"`). Selecting or opening a link never marks completion.
 8. When a provider link is opened, the client begins calling `POST /api/adbluemedia/verify` every 15 seconds with
@@ -95,17 +97,18 @@ remain disabled and that limitation reported.
 | File | Role |
 |------|------|
 | `netlify/functions/roblox-profile.mts` | Same-origin `GET /api/roblox/profile` proxy using only the official Roblox endpoints; in-memory cache + dedupe; safe `*.rbxcdn.com` avatar filtering |
-| `netlify/lib/adbluemedia.ts` | Server-side AdBlueMedia core: env validation (`configuration_missing`), feed fetch/normalization, HMAC-signed session/offer tokens, rate limiting, `check2.php` parser and fail-closed completion matching |
+| `netlify/lib/adbluemedia.ts` | Server-side AdBlueMedia core: env validation (`configuration_missing`), feed fetch/normalization including safe `network_icon`, HMAC-signed session/offer/icon tokens, rate limiting, same-origin provider image proxy, `check2.php` parser and fail-closed completion matching |
 | `netlify/functions/adbluemedia-offers.mts` | `POST /api/adbluemedia/offers` (Netlify Functions 2.0 handler) |
 | `netlify/functions/adbluemedia-verify.mts` | `POST /api/adbluemedia/verify` (15-second client polling target) |
+| `netlify/functions/adbluemedia-icon.mts` | `GET /api/adbluemedia/icon?t=...` signed same-origin proxy that streams only validated provider `network_icon` image bytes (timeout, size and content-type limits) |
 | `src/lib/roblox.ts` | Client Roblox lookup with small client cache, timeout, abort and typed error mapping |
 | `src/lib/adBlueMedia.ts` | Client calls to the two same-origin functions; strict response parsing and typed errors |
 | `src/components/locker/AdBlueMediaConfig.ts` | Client-safe config/copy, env-var **names** only, same-origin endpoint paths, max-4 presentation, `safeHttpUrl` |
 | `src/components/locker/ContentLockerIntegration.tsx` | Loads real offers, caps display at four, handles loading/error/empty states, selection, safe action links, 15-second verification polling and the real `nextCheckAt` countdown |
-| `src/components/locker/LockerIdentityRow.tsx` | Single compact top row: real Roblox avatar/username left, selected reward artwork/name (or server fallback icon) right with subtle CSS animation |
+| `src/components/locker/LockerIdentityRow.tsx` | Single compact top row: real Roblox avatar/username left, selected reward artwork/name (or server fallback icon) right, plus a reserved-band SVG reward→avatar thread with a moving light pulse; artwork/avatar stay stationary |
 | `src/components/locker/AdBlueMediaLocker.tsx` | Locker body: real offer list + inline verification timer line (no separate selected-offer panel) |
 | `src/components/locker/AdBlueMediaOfferList.tsx` | Stacked list rendering exactly the offers passed in (no filler cards, no independent scrolling) |
-| `src/components/locker/AdBlueMediaOfferCard.tsx` | One compact horizontal offer row (~58–62px): built-in SVG icon, provider title (`anchor`), provider conversion text (`conversion`), inline Select button, then inline checked indicator + `Open` link once selected, or Completed state |
+| `src/components/locker/AdBlueMediaOfferCard.tsx` | One compact horizontal offer row (~58–62px) in the unified Egg Omega green theme: provider `network_icon` artwork on the left (36×36, lazy, same-origin proxy) or clean SVG fallback, provider title (`anchor`), provider conversion text (`conversion`), inline Select button, then inline checked indicator + `Open` link once selected, or Completed state |
 | `src/components/locker/AdBlueMediaVerification.tsx` | One compact timer line only: genuine clock SVG, honest status (`idle`, `awaiting_completion`, `pending`, `completed`, `failed`) and real next-check countdown |
 | `src/components/locker/claimPopupConfig.ts` | Popup copy, Roblox lookup/review copy and error messages, validation |
 | `src/components/ui/ClaimDialog.tsx` | Global popup controller: portal, stages, focus trap, scroll lock, Escape/backdrop close, focus restore |
@@ -122,8 +125,10 @@ remain disabled and that limitation reported.
   `r_aurora-gragon`), never Roblox username or user ID. Provider URLs are kept server-side in the feed call;
   the browser receives normalized offer data only.
 - Offer action URLs are validated as `http(s)` without embedded credentials; unsafe/missing URLs render a
-  disabled "Offer link unavailable" state. Provider icons are not loaded (built-in fallback icon only), keeping
-  CSP tight (`img-src 'self' data: https://*.rbxcdn.com`).
+  disabled "Offer link unavailable" state. Provider artwork is never hotlinked: only safe HTTPS provider
+  `network_icon` URLs are HMAC-signed into our same-origin icon proxy, which enforces timeout, redirect,
+  content-type and byte-size limits and serves with `nosniff`/`same-origin` CORP. Browser CSP stays tight
+  (`img-src 'self' data: https://*.rbxcdn.com`).
 - Responses use `Cache-Control: no-store`; functions rate-limit by client IP; request bodies are size-limited;
   upstream timeouts are enforced. Provider text is decoded from common HTML entities and rendered as text
   (never HTML).

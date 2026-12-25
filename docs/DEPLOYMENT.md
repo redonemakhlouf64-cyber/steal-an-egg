@@ -57,6 +57,32 @@ Until then, the draft + `restoreSiteDeploy` sequence above works. Automatic Git-
 connected because the account's credit block prevents production builds and the GitHub App link requires
 interactive authorization in the Netlify UI.
 
+### Latest deployment (2026-12-25, provider artwork + unified green offers + reward-transfer thread)
+
+- Commit `f8e8528` (implementation `5a960a3` + `49ab876` + QA fix `f8e8528`) — draft deploy
+  `6b2e1eef29b33ec2e412d153` was published and **locked** with `lockDeploy` (`published_deploy.locked = true`);
+  production serves `assets/index-Br3t2bb_.js` and `assets/style-LR_qGMWM.css` (29 sitemap URLs, matching the
+  local verified build).
+- Browser QA: GitHub Actions run
+  [51750828264](https://github.com/redonemakhlouf64-cyber/steal-an-egg/actions/runs/51750828264) (`target=site`
+  against the draft URL) succeeded with **444/444** live checks (111 each at 360×800, 390×844, 430×932 and
+  1366×900); artifact `visual-qa-site-15` (id `17833604531`).
+- Locker results: 4/4 real provider `network_icon` images loaded on the left (36×36, lazy, through the
+  same-origin signed `/api/adbluemedia/icon` proxy); all rows share one green gradient/border with title
+  contrast 8.17:1 and description contrast 6.44:1; reward→avatar glowing SVG thread spans the reserved top band
+  (250–280px) without overlapping content; avatar/artwork computed `animation-name: none` with no pulse under
+  `prefers-reduced-motion`; rows 58–61.8px; no internal scrolling (`scrollHeight = clientHeight`); popup
+  340×442.5 at 360, 370×431.3 at 390/430/desktop, ≤85dvh.
+- Live checks on production: CSP/security headers present; 29 routes 200; unknown route 404; offers 9 real
+  offers with same-origin icon proxy paths; proxy icon 200 `image/png` with `nosniff`; invalid icon token 404;
+  signed-token verify 503 `verification_unavailable` fail-closed; tampered/dummy tokens 400 `invalid_session`.
+- **Overwrite protection:** `lockDeploy` locks the published deploy so later CLI/production publishes are built
+  but not published (`published_deploy.locked = true`); this replaced the earlier situation where concurrent
+  drafts from another checkout overwrote the live alias. Unlock with `unlockDeploy` only when intentionally
+  replacing a verified release.
+- **Known limitation:** AdBlueMedia completion verification stays fail-closed until an authorized real
+  `check2.php` lead response confirms the lead correlation fields.
+
 ### Latest deployment (2026-12-25, compact single-screen Content Locker)
 
 - Commit `9fe0450` — draft deploy `6b2e11eafc215630d8cb5533` promoted with `restoreSiteDeploy`; production serves
@@ -73,7 +99,8 @@ interactive authorization in the Netlify UI.
   unknown route 404, bundles free of direct provider endpoints or old locker components, offers 200 with real
   provider data, signed-token verify 503 `verification_unavailable` fail-closed.
 - **Note:** a separate deploy from the dirty primary checkout was published during the promotion window; the
-  compact-locker deploy was restored again at 07:00 UTC and verified on the live alias.
+  compact-locker deploy was restored again at 07:00 UTC and verified on the live alias. Subsequent concurrent
+  drafts overwrote it twice more before the 07:59 UTC `lockDeploy` on deploy `6b2e1eef29b33ec2e412d153`.
 - **Known limitation:** AdBlueMedia completion verification stays fail-closed until an authorized real
   `check2.php` lead response confirms the lead correlation fields.
 
